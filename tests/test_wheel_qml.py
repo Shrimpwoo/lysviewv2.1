@@ -135,6 +135,13 @@ class WheelMap(unittest.TestCase):
         detail("640 x 704 · showing 384 rows", mapRequestedRows=704, mapRows=704)
         tap(full, (47, 1))
         detail("640 x 704 · showing 440 rows", mapFull=1, mapShownRows=440)
+        # A retained 704-row stream can still have the previous card position.
+        detail("Restart Sensus to align turns at top", mapView=2, mapCardRestart=True)
+        detail("Restart Sensus to align turns at top", mapRows=0, map=1)
+        detail("Restart Sensus to align turns at top", mapRows=704, map=6)
+        detail("640 x 704 · showing 440 rows", map=5, mapCardRestart=False)
+        detail("Restart Sensus to align turns at top", mapFull=0, mapShownRows=384, mapCardRestart=True)
+        detail("640 x 704 · showing 384 rows", mapCardRestart=False)
 
         # Switching back to Original keeps the live map until restart.
         for kind, rows in ((0, 704), (1, 576)):

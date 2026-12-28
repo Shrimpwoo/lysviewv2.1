@@ -358,7 +358,7 @@ static DWORD show_thread(void *unused)
     if (what == DISPLAY_MAP && w == MAP_W && map_extended(h)) {
       /* A layout change can precede the new video stream. Keep the car's
        * display until the actual frame matches the selected layout. */
-      if (map_state != MAP_LIVE || (top = map_window(&y, &uv, w, &h, map_kind, map_view, map_full)) < 0) {
+      if (map_state != MAP_LIVE || (top = map_window(&y, &uv, w, &h, map_kind, map_view, map_full, map_guidance_y)) < 0) {
         if (buffers || aside.on) put_back();
         Sleep(100);
         continue;

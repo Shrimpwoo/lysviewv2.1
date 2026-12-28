@@ -36,6 +36,7 @@ Item {
     property int mapRows: 0                       // actual height reported by the iPhone stream
     property int mapRequestedRows: 0              // initial request, zero when unknown
     property int mapTargetRows: 384               // selected layout on the next Sensus start
+    property bool mapCardRestart: false           // same video size, different turn card position
     property var kinds: ["Map and next turn", "Map only", "Next turn only"]
     property int android: 0                       // Android Auto's program: 0 off, 1 on, 2 it ends, -1 it has ended by itself; the others: Android.qml
     property int androidStage: 0                  // 6: Android Auto runs on the phone
@@ -413,6 +414,7 @@ Item {
                         var rows = plane.mapRows, target = plane.mapTargetRows
                         var restart = "Restart Sensus for " + target + " rows"
                         if (plane.map <= 0) return "Turn on iPhone's map first"
+                        if (plane.mapCardRestart) return "Restart Sensus to align turns at top"
                         if (plane.map === 6) return restart
                         if (plane.kind === 2) return rows > 384 || plane.mapRequestedRows > 384 ? restart : "Select a map above to adjust"
                         if (rows === target && plane.mapShownRows > 0) return "640 x " + rows + " · showing " + plane.mapShownRows + " rows"

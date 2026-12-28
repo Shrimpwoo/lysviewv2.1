@@ -7,18 +7,28 @@
     {
       "id": "0x000000B9",
       "name": "Lysview",
-      "version": "2.1.5",
-      "versionCode": 19,
-      "summary": "Dashboard with CarPlay FPS and Android Auto. Wheel map leaves more space below the marker in Map and turn and Map. IHU 3.2. Install only one Lysview variant. Keep CarPlay Full closed.",
+      "version": "2.1.6",
+      "versionCode": 20,
+      "summary": "CarPlay FPS and Android Auto. Map and turn aligns turns at the top in Ahead and More ahead. Restart Sensus after selection. IHU 3.2. Install one Lysview variant. Keep CarPlay Full closed.",
       "author": "Zephyre195 + Shrimpwoo",
-      "url": "packages/0x000000B9-2.1.5.zip",
-      "size": 2416619,
-      "sha256": "0b20d9b61cdb59d4e15d0724ed18c599302b58914c5e54ab706efb0f34bffd5f",
+      "url": "packages/0x000000B9-2.1.6.zip",
+      "size": 2417015,
+      "sha256": "ca7bf54fc88c182332a1189a28128a318b938ef8ba0682aaad6dad75d6395828",
       "ihu": [
         "3.2"
       ],
       "icon": "images/0x000000B9.png",
       "versions": [
+        {
+          "version": "2.1.5",
+          "versionCode": 19,
+          "url": "packages/0x000000B9-2.1.5.zip",
+          "size": 2416619,
+          "sha256": "0b20d9b61cdb59d4e15d0724ed18c599302b58914c5e54ab706efb0f34bffd5f",
+          "ihu": [
+            "3.2"
+          ]
+        },
         {
           "version": "2.1.4",
           "versionCode": 18,

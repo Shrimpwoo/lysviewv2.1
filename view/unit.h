@@ -55,7 +55,7 @@ HANDLE dipo_process(void);
 enum { MAP_NO_DECODER = -4, MAP_OTHER, MAP_CLOSED, MAP_GIVEN_UP, MAP_OFF, MAP_WAITS, MAP_REPLUG, MAP_ASKED, MAP_NONE, MAP_LIVE, MAP_RESTART };      /* OTHER: not the library we know; GIVEN_UP: the iPhone did not connect with it; WAITS: for the iPhone; REPLUG: it was connected before; NONE: it is, but sends none */
 extern volatile int map_state, map_kind;
 #ifndef CARPLAY_ONLY
-extern volatile int map_view, map_full, map_rows, map_requested_rows;
+extern volatile int map_view, map_full, map_rows, map_requested_rows, map_guidance_y;
 void map_view_set(int view);
 void map_full_set(int full);
 #endif

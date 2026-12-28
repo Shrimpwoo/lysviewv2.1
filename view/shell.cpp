@@ -348,7 +348,10 @@ private:
 #ifndef CARPLAY_ONLY
     set("mapView", map_view); set("mapRows", map_rows); set("mapRequestedRows", map_requested_rows);
     set("mapFull", map_full);
-    set("mapTargetRows", map_request(map_kind, map_view, map_full).height);
+    map_size target = map_request(map_kind, map_view, map_full);
+    set("mapTargetRows", target.height);
+    set("mapCardRestart", target.height == MAP_GUIDANCE && target.safe_y != map_guidance_y &&
+        (map_rows == MAP_GUIDANCE || (!map_rows && map_requested_rows == MAP_GUIDANCE)));
     set("mapShownRows", map_state == MAP_LIVE ? map_output_rows(map_kind, map_rows, map_full) : 0);
 #endif
     if (beats % 100 == 1) { car_beat(); set_ascii("carSays", car_says); place_beat(); set_ascii("at", online_at); }

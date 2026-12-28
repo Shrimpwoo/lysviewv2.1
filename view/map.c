@@ -12,6 +12,7 @@
 volatile int map_state, map_kind;                      /* MAP_..., KIND_... */
 static volatile int on, changed;            /* from the page */
 volatile int map_rows, map_requested_rows;             /* actual stream and initial display request, independently */
+volatile int map_guidance_y;                          /* top advertised for the current 704-row display */
 /* What can be seen of it between the gauges, measured on a photo of the test colours: 463 of the 640 dots at the narrowest place, in the middle. An
  * iPhone puts the turn card at the side from 660 * 0.153 mm / (115 mm / 640) = 562 dots on, and above the map only if 0.3 of the height is more than
  * 115 * 0.153 / (115 / 640) = 98 dots, so at least 327. */
@@ -70,7 +71,19 @@ static int install(void)                               /* 1: it is there; 0: not
   if (hook[0] != lib + COPY_AT) {                      /* an earlier start has been here */
     u32 thunk[4] = { 0 }, head[3] = { 0 };
     if (!dipo_peek(hook[0], thunk, 16) || !dipo_peek(thunk[2], head, 12)) return MAP_OTHER;
-    if (thunk[0] == 0xE59FC000 && head[0] == INSIDE_MAGIC && head[2] == lib) { there = thunk[2]; LOG("[map] it is in DiPO.exe already, at %x", there); return 1; }
+    if (thunk[0] == 0xE59FC000 && head[0] == INSIDE_MAGIC && head[2] == lib) {
+      there = thunk[2];
+      /* Reopening the app does not recreate the phone display. Recover
+       * our original layout rather than assuming today's selection. */
+      u32 height = 0, card_y = 0;
+      if (dipo_peek(AT(height), &height, sizeof height)) {
+        if (height == MAP_GUIDANCE && dipo_peek(AT(safe[1]), &card_y, sizeof card_y))
+          map_guidance_y = (int)card_y;
+        map_requested_rows = (int)height;
+      }
+      LOG("[map] it is in DiPO.exe already, at %x", there);
+      return 1;
+    }
     if (thunk[0] != 0xE59FC000 || head[0] >> 8 != INSIDE_MAGIC >> 8) { LOGE("[map] another program is there already"); return MAP_OTHER; }
     LOG("[map] an older one is in DiPO.exe, it is replaced");      /* its memory is left alone: the iPhone may be using it */
   }
@@ -110,6 +123,7 @@ static int install(void)                               /* 1: it is there; 0: not
   flush(dipo, (void *)at, front);
   ihu_free(mine); ihu_free(back);
   there = at;
+  map_guidance_y = size.height == MAP_GUIDANCE ? size.safe_y : 0;
   map_requested_rows = size.height;
   attach();
   return 1;
@@ -265,6 +279,10 @@ void map_beat(u32 now, int session)                    /* session: 3, 4: an iPho
     was = is;
     int live = stream && frames && !need_key && !map_failed;
     map_state = stream && map_failed ? MAP_NO_DECODER : !phone && !stream ? MAP_WAITS : told != map_kind || (stream && over) ? MAP_REPLUG : live ? MAP_LIVE : now - since < 20000 ? MAP_ASKED : MAP_NONE;
+    if (live && map_rows == MAP_GUIDANCE && !map_guidance_valid(map_guidance_y)) {
+      map_state = MAP_RESTART;
+      live = 0;
+    }
     if (live && map_extended(map_rows) && (told != map_kind || !map_layout_matches(map_kind, map_rows))) {
       live = 0;
       if (!map_layout_matches(map_kind, map_rows)) map_state = MAP_RESTART;
@@ -278,7 +296,7 @@ void map_beat(u32 now, int session)                    /* session: 3, 4: an iPho
 }
 
 int map_wanted(void) { return on; }
-void map_gone(void) { stop(); stream = active = 0; there = 0; tried = 0; map_requested_rows = 0; if (on) map_state = MAP_WAITS; }      /* DiPO.exe has ended, and with it all that was in it */
+void map_gone(void) { stop(); stream = active = 0; there = 0; tried = 0; map_requested_rows = map_guidance_y = 0; if (on) map_state = MAP_WAITS; }      /* DiPO.exe has ended, and with it all that was in it */
 void map_set(int want, int kind)
 {
   /* The current picture still has the old layout until the phone reconnects. */

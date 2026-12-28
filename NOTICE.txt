@@ -1,6 +1,7 @@
 Lysview | Personal, noncommercial project
 Experimental. Not affiliated with Volvo, Apple or Google.
 
+Lysview 2.1.6, changed by Shrimpwoo. Aligned turn guidance with the top of each forward map view and protected the card on live changes.
 Lysview 2.1.5, changed by Shrimpwoo. Raised the current-position marker on tall maps and reserved space for turn guidance.
 Lysview 2.1.4, changed by Shrimpwoo. Added optional 440-row maps and corrected the Map and turn forward viewport.
 Lysview 2.1.3, changed by Shrimpwoo. Added native-scale forward views for Map and turn with a top-aligned card.

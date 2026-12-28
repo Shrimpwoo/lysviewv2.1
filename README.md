@@ -1,25 +1,26 @@
-# Lysview 2.1.5 · 계기판 지도 마커 잘림 보정
+# Lysview 2.1.6 · 계기판 방향 안내 카드 상단 정렬
 
-## Map and turn에서 마커가 아래로 잘릴 때
+## Map and turn에서 방향 안내를 위에 표시하려면
 
 1. 주차한 상태에서 계기판에 차량 지도를 띄운 뒤 **Wheel map** 또는 **Settings → Wheel**에서 **iPhone's map**을 켭니다.
-2. **It shows → Map and turn**, **Map view → Ahead**, **Full height → 끔**으로 설정합니다.
-3. 2.1.4에서 업데이트했다면 새 방향 안내 영역을 적용하기 위해 아이폰을 분리하고 Sensus가 완전히 다시 시작된 뒤 연결합니다. 앱만 다시 열면 이전 설정이 남을 수 있습니다.
-4. **640 x 704 · showing 384 rows**를 확인합니다. 방향 안내를 시작한 뒤 카드 상단과 마커 아래쪽이 모두 보이는지 확인하세요.
+2. **It shows → Map and turn**, **Map view → More ahead**, **Full height → 켬**을 선택합니다. **Ahead**와 **Full height 끔**에서도 상단 정렬을 지원합니다.
+3. 아이폰을 분리하고 Sensus가 완전히 다시 시작된 뒤 연결합니다. 앱만 다시 열면 이전 안내 영역이 남을 수 있습니다. 보기나 높이를 바꾼 뒤 **Restart Sensus to align turns at top**이 나타나면 같은 절차로 새 설정을 적용하세요.
+4. **640 x 704 · showing 440 rows**가 표시되는지 확인합니다. **Full height 끔**이면 384줄입니다. 경로 안내를 시작해 방향 화살표와 거리가 지도 상단에 온전히 보이고 현위치 마커가 잘리지 않는지 확인하세요.
 
-이전 버전은 아이폰이 704줄 영상의 중앙에 마커를 그린다고 가정했습니다. 실차에서 관찰한 위치는 원본의 약 464행으로 추정됩니다. 새 버전은 같은 배율로 영상 아래쪽을 더 포함합니다. 다음은 704줄을 계속 수신하면서 **Full height**를 끄고 설정을 전환할 때의 예시입니다.
+아이폰은 지도와 방향 안내를 한 영상에 그립니다. 2.1.6은 2.1.5의 지도 배율과 표시 시작 행을 유지하고, 방향 안내 영역이 각 보기의 지도 상단에서 16행 아래에 시작하도록 요청합니다. 아이폰에 전달하는 영역의 마지막 행은 519로 유지합니다.
 
-| Map view | 2.1.4 표시 시작 행 | 2.1.5 표시 시작 행 | 2.1.5 마커 중심 예상 |
+| Map view | Full height | 2.1.5 안내 영역 위 여백 | 2.1.6 안내 영역 위 여백 |
 |---|---:|---:|---:|
-| Original로 전환 직후 | 80 | 192 | 272 / 384 (70.8%) |
-| Ahead | 64 | 176 | 288 / 384 (75.0%) |
-| More ahead | 32 | 152 | 312 / 384 (81.3%) |
+| Ahead | 끔 | 32행 | 16행 |
+| More ahead | 끔 | 56행 | 16행 |
+| Ahead | 켬 | 74행 | 16행 |
+| More ahead | 켬 | 96행 | 16행 |
 
-- 실제 마커와 방향 안내 카드의 위치는 아이폰과 지도 앱에 따라 달라집니다. 표의 수치는 모의 영상 기준이며 2.1.5는 실차 검증 전입니다.
+- 표는 선택한 설정으로 704줄 영상을 새로 요청했을 때의 값입니다. 실제 카드 안쪽 여백과 마커 위치는 아이폰과 내비게이션 앱에 따라 달라집니다. 2.1.6은 PC에서 검증했으며 실차 확인이 필요합니다.
+- 이전 영상이 남아 있으면 카드가 잘리지 않는 범위까지만 지도 표시 위치가 바뀝니다. 호환되지 않는 이전 안내 영역은 Sensus 재시작 후 적용됩니다.
 - **Original**로 전환한 뒤 Sensus가 다시 시작되면 기본 384줄 영상을 요청합니다. **Full height**를 켠 경우에는 448줄에서 중앙 440줄을 표시합니다.
 - **Full height**의 동작과 순정 하단 표시 처리는 2.1.4와 같습니다. 켜면 지도 높이가 384줄에서 440줄로 늘어납니다. 기종과 차량 설정에 따라 하단이 가려질 수 있습니다.
-- **Map**의 576줄 전방 영상도 하단 여유를 늘렸습니다. 아이폰이 기본 영상만 보내면 **Only 384 rows · Original view**가 표시됩니다. 마커나 안내 카드가 잘리면 **Original**과 **Full height 끔**을 선택하고 재시작 안내를 따르세요.
-- 지도 설정은 아이폰의 내비게이션 앱들이 공유합니다. **Next turn**, 중앙 CarPlay 화면과 Android Auto는 그대로입니다.
+- **Map**, **Next turn**, 중앙 CarPlay 화면과 Android Auto의 동작은 그대로입니다. 마커나 카드가 잘리면 **Original**과 **Full height 끔**을 선택하고 재시작 안내를 따르세요.
 
 ## CarPlay FPS
 
@@ -35,17 +36,17 @@ CarPlay 영상 우측 상단에 약 1초마다 새 프레임 수를 표시합니
 
 1. **Repositories → Add repository**에서 `Shrimpwoo/lysviewv2.1`을 추가하고 **Refresh**를 누릅니다. Discover 목록에는 표시되지 않습니다.
 2. **Apps**에서 대시보드와 Android Auto가 필요하면 **Lysview**, CarPlay만 쓰려면 **Lysview CarPlay**를 선택합니다.
-3. 처음이라면 **Install**을 누릅니다. 이 저장소의 이전 Lysview를 쓰고 있다면 **Installed → Lysview → Update**를 누릅니다. 계기판 지도 마커 보정은 **Lysview 2.1.5**에서 지원하며, 전용 앱 **Lysview CarPlay**는 **2.1.0**을 유지합니다. 원본을 Homebrew로 이미 설치했다면 앱의 **From …** 버튼에서 **Shrimpwoo/lysviewv2.1**을 선택하고 출처 변경을 확인합니다.
+3. 처음이라면 **Install**을 누릅니다. 이 저장소의 이전 Lysview를 쓰고 있다면 **Installed → Lysview → Update**를 누릅니다. 방향 안내 상단 정렬은 **Lysview 2.1.6**에서 지원하며, 전용 앱 **Lysview CarPlay**는 **2.1.0**을 유지합니다. 원본을 Homebrew로 이미 설치했다면 앱의 **From …** 버튼에서 **Shrimpwoo/lysviewv2.1**을 선택하고 출처 변경을 확인합니다.
    USB로 설치한 앱은 Homebrew에서 덮어쓸 수 없습니다. QwenPlay는 Lysview와 앱 ID가 같으므로 교체하지 마세요.
 4. 앱을 열고 아이폰을 연결합니다. 대시보드에서는 **CarPlay**를 누릅니다. 처음에 영상이 작게 나오면 아이폰을 분리했다가 다시 연결하세요.
 
-**이전 버전 복원**은 **Installed → 앱 선택 → Versions**에서 가능합니다. Lysview 2.1.4, 2.1.3, 2.1.2, 2.1.1과 2.1.0, 원본 Lysview 2.0.2와 Lysview CarPlay 1.0.0을 그대로 포함했습니다.
+**이전 버전 복원**은 **Installed → 앱 선택 → Versions**에서 가능합니다. Lysview 2.1.5부터 2.1.0까지의 버전과 원본 Lysview 2.0.2 및 Lysview CarPlay 1.0.0을 보존했습니다. 복원 후에도 Sensus를 완전히 재시작하세요.
 
-## What changed in 2.1.5
+## What changed in 2.1.6
 
-The new 1:1 viewport leaves more space below the position marker in **Map and turn** and **Map**. It also adjusts **Original** while the previous tall stream is still active. On a 704-row input, **Ahead** now starts at row 176 with **Full height** off. A marker near source row 464 appears at 288 of 384 rows. The phone controls its actual position.
+In **Map and turn**, the phone now receives a guidance area starting 16 rows below the top of each forward view. With **More ahead** and **Full height** on, the requested top moves up by 80 rows. The map still starts at row 112 of the 704-row stream, at the same scale. The phone controls the final placement of the banner and marker.
 
-After upgrading, select **Map and turn → Ahead**, leave **Full height** off, disconnect the phone and let Sensus restart fully before reconnecting. This refreshes the requested area for the turn card. Check for **640 x 704 · showing 384 rows**. The lower display area and the main CarPlay picture are unchanged. The new framing has been tested on a PC and still needs checking in a vehicle.
+Select the view and height while parked. Disconnect the iPhone, let Sensus restart fully and reconnect the phone. Repeat when **Restart Sensus to align turns at top** appears. Until the display restarts, the app limits cropping to protect the existing turn card. PC tests cover the framing and Homebrew upgrade and rollback. On-car verification is pending.
 
 ## What changed in 2.1.0
 
@@ -128,7 +129,7 @@ pip install ziglang pillow certifi
 python build.py usb AA
 ```
 
-This makes one file, `build/usb/Lysview_v2.1.5.vbf`.
+This makes one file, `build/usb/Lysview_v2.1.6.vbf`.
 
 `AA` are the version letters: two capital letters. The car skips a file whose letters it already has, so **use higher ones for
 every new file** (`AB`, `AC`, ... `BA`). Other community apps installed from USB can use the same part number (31667039), so also
