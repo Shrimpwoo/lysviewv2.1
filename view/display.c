@@ -14,7 +14,6 @@
  *
  * Nothing here runs before it is asked for. */
 #include "unit.h"
-#include "map_view.h"
 
 volatile int display_state;                            /* DISPLAY_... */
 
@@ -356,15 +355,14 @@ static DWORD show_thread(void *unused)
     if (what == 2 && !(y = map_look(&uv, &w, &h))) { if (buffers || aside.on) put_back(); Sleep(100); continue; }
     if (what == 3 && !(rgb = gauge_look(&newest))) { if (buffers || aside.on) put_back(); Sleep(100); continue; }
     int top = -1;
-    if (what == DISPLAY_MAP && w == MAP_W && h == MAP_TALL) {
-      /* A layout change can precede the new video stream. Leave the car's
-       * own display visible until this is known to be a map without cards. */
-      if (map_kind != KIND_MAP || map_state != MAP_LIVE) {
+    if (what == DISPLAY_MAP && w == MAP_W && map_extended(h)) {
+      /* A layout change can precede the new video stream. Keep the car's
+       * display until the actual frame matches the selected layout. */
+      if (map_state != MAP_LIVE || (top = map_window(&y, &uv, w, &h, map_kind, map_view)) < 0) {
         if (buffers || aside.on) put_back();
         Sleep(100);
         continue;
       }
-      top = map_window(&y, &uv, w, &h, map_view);
     }
     /* Reframe even a stationary map immediately, without resampling any pixels. */
     if (top != last_top || (seen != newest && t - last >= PICTURE_MS && t - last >= 2 * cost)) {

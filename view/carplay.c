@@ -13,9 +13,6 @@
  * is compared with those by a checksum; with any other, this does nothing. */
 #include "unit.h"
 #include "h264.h"
-#ifndef CARPLAY_ONLY
-#include "map_view.h"
-#endif
 
 volatile int carplay_link, carplay_size, carplay_live, carplay_x, carplay_y, carplay_w, carplay_h;
 static volatile int wanted, full, new_size, presses, ending;      /* from the page. ending 1: the app is being closed, 2: all is put back */

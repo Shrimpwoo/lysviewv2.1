@@ -33,6 +33,7 @@ Item {
     property int mapView: 0                       // command 46, Original / Ahead / More ahead
     property int mapRows: 0                       // actual height reported by the iPhone stream
     property int mapRequestedRows: 0              // initial request, zero when unknown
+    property int mapTargetRows: 384               // selected layout on the next Sensus start
     property var kinds: ["Map and next turn", "Map only", "Next turn only"]
     property int android: 0                       // Android Auto's program: 0 off, 1 on, 2 it ends, -1 it has ended by itself; the others: Android.qml
     property int androidStage: 0                  // 6: Android Auto runs on the phone
@@ -398,21 +399,31 @@ Item {
                     name: "iPhone's map"; on: plane.map > 0; onTapped: plane.command(7, on ? 0 : plane.kind + 1)
                     reached: plane.map === 5
                     detail: plane.map === 5 ? (plane.display === -1 ? "No other screen was found." : "On")
-                          : ["Off", "On. Connect the iPhone.", "Unplug the iPhone and connect it again.", "Asking the iPhone for its map.", "The iPhone sends no map.", "On", "Restart Sensus for turn cards."][plane.map]
+                          : ["Off", "On. Connect the iPhone.", "Unplug the iPhone and connect it again.", "Asking the iPhone for its map.", "The iPhone sends no map.", "On", "Restart Sensus for this layout."][plane.map]
                           || ["The iPhone did not connect with it.", "The car's CarPlay program is out of reach.", "This car has another CarPlay program.", "The car has no second video decoder free."][-1 - plane.map]
                 }
                 Choice { objectName: "part"; name: "It shows"; options: ["Map and turn", "Map", "Next turn"]; current: plane.kind; enabled: plane.map > 0; onPicked: if (which !== current) plane.command(7, which + 1) }
                 Choice {
                     objectName: "mapView"
                     name: "Map view"; options: ["Original", "Ahead", "More ahead"]
-                    enabled: plane.map > 0 && plane.kind === 1
-                    detail: plane.map <= 0 ? "Turn on iPhone's map first"
-                          : plane.kind !== 1 ? (plane.mapRows === 576 || plane.mapRequestedRows === 576 ? "Restart Sensus for turn cards" : "Select Map above to adjust")
-                          : plane.mapRows === 576 ? "640 x 576 at original scale"
-                          : plane.mapRows !== 0 && plane.mapRows !== 384 ? "Other size · Original view"
-                          : !plane.mapView ? "Original scale"
-                          : plane.mapRequestedRows === 576 ? (plane.mapRows === 384 ? "Only 384 rows · Original view" : "Waiting for 576 rows")
-                          : "Restart Sensus for 576 rows"
+                    enabled: plane.map > 0 && (plane.kind === 0 || plane.kind === 1)
+                    detail: {
+                        var rows = plane.mapRows, target = plane.mapTargetRows
+                        var restart = "Restart Sensus for " + target + " rows"
+                        if (plane.map <= 0) return "Turn on iPhone's map first"
+                        if (plane.map === 6) return restart
+                        if (plane.kind === 2) return rows > 384 || plane.mapRequestedRows > 384 ? restart : "Select a map above to adjust"
+                        if (rows === target) return "640 x " + rows + " at original scale"
+                        if (rows !== 0 && rows !== 384 && rows !== 448 && rows !== 480 && rows !== 576) return "Other size · Original view"
+                        if (plane.kind === 1 && rows === 576 && target === 384) return "Centred · 384 rows after restart"
+                        if (plane.mapRequestedRows === target) {
+                            if (!rows) return "Waiting for " + target + " rows"
+                            if (rows === 384) return "Only 384 rows · Original view"
+                            return "Received " + rows + " of " + target + " rows"
+                        }
+                        if (target === 384 && !rows && !plane.mapRequestedRows) return "Original scale"
+                        return restart
+                    }
                     current: plane.mapView
                     onPicked: if (which !== current) plane.command(46, which)
                 }

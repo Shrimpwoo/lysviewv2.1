@@ -2,6 +2,7 @@
 #pragma once
 #include <ihu/ihu.h>
 #include "util.h"
+#include "map_view.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -52,7 +53,6 @@ HANDLE dipo_process(void);
 
 /* ---- map.c ---- */
 enum { MAP_NO_DECODER = -4, MAP_OTHER, MAP_CLOSED, MAP_GIVEN_UP, MAP_OFF, MAP_WAITS, MAP_REPLUG, MAP_ASKED, MAP_NONE, MAP_LIVE, MAP_RESTART };      /* OTHER: not the library we know; GIVEN_UP: the iPhone did not connect with it; WAITS: for the iPhone; REPLUG: it was connected before; NONE: it is, but sends none */
-enum { KIND_ALL, KIND_MAP, KIND_TURNS, KINDS };        /* the map with the next turn; the map alone; the turns alone */
 extern volatile int map_state, map_kind;
 #ifndef CARPLAY_ONLY
 extern volatile int map_view, map_rows, map_requested_rows;

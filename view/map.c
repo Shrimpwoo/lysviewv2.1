@@ -8,7 +8,6 @@
 #include "unit.h"
 #include "h264.h"
 #include "inside.h"
-#include "map_view.h"
 
 volatile int map_state, map_kind;                      /* MAP_..., KIND_... */
 static volatile int on, changed;            /* from the page */
@@ -16,7 +15,7 @@ volatile int map_rows, map_requested_rows;             /* actual stream and init
 /* What can be seen of it between the gauges, measured on a photo of the test colours: 463 of the 640 dots at the narrowest place, in the middle. An
  * iPhone puts the turn card at the side from 660 * 0.153 mm / (115 mm / 640) = 562 dots on, and above the map only if 0.3 of the height is more than
  * 115 * 0.153 / (115 / 640) = 98 dots, so at least 327. */
-enum { SAFE_X = 96, SAFE_Y = 16, SAFE_W = 448 };
+enum { SAFE_X = 96, SAFE_W = 448 };
 enum { UI_IMPORT = 0xBF124, UI_AT = 0x730E8, CLIENT_AT = 0xA2838 };      /* where DiPO.exe has the address of dipo_command_request_ui; that in the library; -> the library's client */
 enum { SERVER_COPY = 0x1C, SERVER_SESSION = 0x24, COPY_AT = 0x74540, SESSION_AT = 0x7956C };      /* the server's two pointers, and to what they point */
 
@@ -95,11 +94,10 @@ static int install(void)                               /* 1: it is there; 0: not
     p->thunk[i][0] = 0xE59FC000; p->thunk[i][1] = 0xE59FF000; p->thunk[i][2] = at;
     p->thunk[i][3] = at + data + ((u32)HOOK[i] - from);
   }
-  /* Size is advertised when the secondary display is first created. Keep
-   * symmetric margins so the phone can centre its map on the taller canvas. */
-  map_size size = map_request(map_kind == KIND_MAP, map_view);
+  /* Size and safe area are advertised when the secondary display is created. */
+  map_size size = map_request(map_kind, map_view);
   p->width = MAP_W; p->height = size.height; p->wide_mm = 115; p->high_mm = size.high_mm; p->fps = size.fps;
-  p->safe[0] = SAFE_X; p->safe[1] = SAFE_Y; p->safe[2] = SAFE_W; p->safe[3] = size.height - 2 * SAFE_Y;
+  p->safe[0] = SAFE_X; p->safe[1] = size.safe_y; p->safe[2] = SAFE_W; p->safe[3] = size.safe_h;
   p->listener = p->conn = ~0u;
   fmt(p->key_url, sizeof p->key_url, "initialURL"); fmt(p->key_features, sizeof p->key_features, "enabledFeatures"); fmt(p->alt, sizeof p->alt, "altScreen");
   fmt(p->areas, sizeof p->areas, "viewAreas"); fmt(p->key_first, sizeof p->key_first, "initialViewArea"); fmt(p->key_safe, sizeof p->key_safe, "safeArea");
@@ -267,10 +265,9 @@ void map_beat(u32 now, int session)                    /* session: 3, 4: an iPho
     was = is;
     int live = stream && frames && !need_key && !map_failed;
     map_state = stream && map_failed ? MAP_NO_DECODER : !phone && !stream ? MAP_WAITS : told != map_kind || (stream && over) ? MAP_REPLUG : live ? MAP_LIVE : now - since < 20000 ? MAP_ASKED : MAP_NONE;
-    /* Never show only part of a turn card from a previous tall session. */
-    if (live && map_rows == MAP_TALL && (map_kind != KIND_MAP || told != KIND_MAP)) {
+    if (live && map_extended(map_rows) && (told != map_kind || !map_layout_matches(map_kind, map_rows))) {
       live = 0;
-      if (map_kind != KIND_MAP) map_state = MAP_RESTART;
+      if (!map_layout_matches(map_kind, map_rows)) map_state = MAP_RESTART;
     }
     if (live && display_state <= 0 && (display_state != DISPLAY_NONE || !drawn_at || now - drawn_at > 10000)) { drawn_at = now | 1; display_show(2); }
     if (live && display_state == DISPLAY_GAUGE) display_show(0);      /* the map comes with the next beat */
