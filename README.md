@@ -1,11 +1,29 @@
-# Lysview 2.1.6 · 계기판 방향 안내 카드 상단 정렬
+# Lysview 2.1.7 · 계기판 지도 높이 보정 및 실차 확인
+
+**Full height는 원래 배율을 유지합니다. 차량이 하단을 덮는 경우 검은 띠가 남을 수 있습니다.** PC에서 앱의 출력 경로와 설치를 시험했습니다. 실제 계기판에서 440행 전체가 보이는지는 차량에서 확인해야 합니다.
+
+2.1.6도 표준 640×480 지도 버퍼의 40~479행을 채웠습니다. 하지만 출력 위치가 아래로 밀리면 마지막 행이 화면 밖으로 나갈 수 있었습니다. 2.1.7은 440행이 들어갈 공간이 있을 때 필요한 만큼만 위 여백을 줄입니다. 예를 들어 480행 화면에서 지도 레이어가 16행 아래에 있으면 레이어 내 24~463행에 그립니다. 화면 기준으로는 40~479행입니다. 공간이 부족하면 기존 배치를 유지합니다. 계기판 자체의 표시 영역과 순정 경고 표시는 변경하지 않습니다.
+
+## 주차 중 440행 확인
+
+1. 아래 방법으로 **Settings → Wheel → iPhone's map**과 **Full height**를 켭니다. **Map and turn** 또는 **Map**에서 440행을 출력할 수 있는 영상이 들어오고 지도 레이어를 확인하면 **Test 440**이 나타납니다.
+2. **Test 440**을 누르면 10초 동안 지도 첫 행에 주황색 선, 384번째 행에 하늘색 선, 440번째 행에 초록색 선이 표시됩니다. 하늘색과 초록색 사이의 흰 눈금은 8행 간격입니다. **Stop test**를 누르거나 Wheel 화면을 나가면 조기에 끝납니다.
+3. 계기판에 보이는 선과 Wheel 하단의 결과를 대조하세요. 예를 들어 **Plane 480 | Out 480 | Y 0 | Map 40-479**는 레이어 높이, 출력 높이, 레이어 시작 위치, 레이어에 그린 행 범위입니다. 행 범위는 0부터 셉니다. **384 + 440 in buffer**는 앱이 두 선의 가운데 픽셀을 출력 버퍼에서 다시 읽었다는 뜻입니다.
+
+| 계기판에서 보이는 것 | 해석 |
+|---|---|
+| 위쪽 주황색과 아래쪽 초록색 선이 모두 보임 | 지도 양 끝까지 보입니다. 눈금이 사라진 뒤에도 검은 부분이 있으면 영상 자체의 여백을 확인하세요. |
+| 하늘색까지만 보이고 버퍼에는 두 선이 있음 | 앱이 하단까지 썼지만 출력 범위 또는 계기판의 가림 때문에 하단이 보이지 않을 수 있습니다. |
+| 버퍼에서 440을 확인하지 못함 | 레이어 높이와 복사 결과를 확인해야 합니다. 계기판의 가림으로 단정할 수 없습니다. |
+
+검사 결과는 화면에만 표시합니다. 사진이나 차량 데이터를 저장하거나 전송하지 않습니다.
 
 ## Map and turn에서 방향 안내를 위에 표시하려면
 
 1. 주차한 상태에서 계기판에 차량 지도를 띄운 뒤 **Wheel map** 또는 **Settings → Wheel**에서 **iPhone's map**을 켭니다.
 2. **It shows → Map and turn**, **Map view → More ahead**, **Full height → 켬**을 선택합니다. **Ahead**와 **Full height 끔**에서도 상단 정렬을 지원합니다.
 3. 아이폰을 분리하고 Sensus가 완전히 다시 시작된 뒤 연결합니다. 앱만 다시 열면 이전 안내 영역이 남을 수 있습니다. 보기나 높이를 바꾼 뒤 **Restart Sensus to align turns at top**이 나타나면 같은 절차로 새 설정을 적용하세요.
-4. **640 x 704 · showing 440 rows**가 표시되는지 확인합니다. **Full height 끔**이면 384줄입니다. 경로 안내를 시작해 방향 화살표와 거리가 지도 상단에 온전히 보이고 현위치 마커가 잘리지 않는지 확인하세요.
+4. **640 x 704 · crop 440 rows**가 표시되는지 확인합니다. 이 숫자는 영상에서 가져오는 행 수입니다. **Full height 끔**이면 384행입니다. 경로 안내를 시작해 방향 화살표와 거리가 지도 상단에 온전히 보이고 현위치 마커가 잘리지 않는지 확인하세요.
 
 아이폰은 지도와 방향 안내를 한 영상에 그립니다. 2.1.6은 2.1.5의 지도 배율과 표시 시작 행을 유지하고, 방향 안내 영역이 각 보기의 지도 상단에서 16행 아래에 시작하도록 요청합니다. 아이폰에 전달하는 영역의 마지막 행은 519로 유지합니다.
 
@@ -19,8 +37,7 @@
 - 표는 선택한 설정으로 704줄 영상을 새로 요청했을 때의 값입니다. 실제 카드 안쪽 여백과 마커 위치는 아이폰과 내비게이션 앱에 따라 달라집니다. 2.1.6은 PC에서 검증했으며 실차 확인이 필요합니다.
 - 이전 영상이 남아 있으면 카드가 잘리지 않는 범위까지만 지도 표시 위치가 바뀝니다. 호환되지 않는 이전 안내 영역은 Sensus 재시작 후 적용됩니다.
 - **Original**로 전환한 뒤 Sensus가 다시 시작되면 기본 384줄 영상을 요청합니다. **Full height**를 켠 경우에는 448줄에서 중앙 440줄을 표시합니다.
-- **Full height**의 동작과 순정 하단 표시 처리는 2.1.4와 같습니다. 켜면 지도 높이가 384줄에서 440줄로 늘어납니다. 기종과 차량 설정에 따라 하단이 가려질 수 있습니다.
-- **Map**, **Next turn**, 중앙 CarPlay 화면과 Android Auto의 동작은 그대로입니다. 마커나 카드가 잘리면 **Original**과 **Full height 끔**을 선택하고 재시작 안내를 따르세요.
+- **Next turn**, 중앙 CarPlay 화면과 Android Auto의 동작은 그대로입니다. 마커나 카드가 잘리면 **Original**과 **Full height 끔**을 선택하고 재시작 안내를 따르세요.
 
 ## CarPlay FPS
 
@@ -36,11 +53,17 @@ CarPlay 영상 우측 상단에 약 1초마다 새 프레임 수를 표시합니
 
 1. **Repositories → Add repository**에서 `Shrimpwoo/lysviewv2.1`을 추가하고 **Refresh**를 누릅니다. Discover 목록에는 표시되지 않습니다.
 2. **Apps**에서 대시보드와 Android Auto가 필요하면 **Lysview**, CarPlay만 쓰려면 **Lysview CarPlay**를 선택합니다.
-3. 처음이라면 **Install**을 누릅니다. 이 저장소의 이전 Lysview를 쓰고 있다면 **Installed → Lysview → Update**를 누릅니다. 방향 안내 상단 정렬은 **Lysview 2.1.6**에서 지원하며, 전용 앱 **Lysview CarPlay**는 **2.1.0**을 유지합니다. 원본을 Homebrew로 이미 설치했다면 앱의 **From …** 버튼에서 **Shrimpwoo/lysviewv2.1**을 선택하고 출처 변경을 확인합니다.
+3. 처음이라면 **Install**을 누릅니다. 이 저장소의 이전 Lysview를 쓰고 있다면 **Installed → Lysview → Update**를 누릅니다. 지도 높이 보정과 **Test 440**은 **Lysview 2.1.7**에서 지원하며, 전용 앱 **Lysview CarPlay**는 **2.1.0**을 유지합니다. 원본을 Homebrew로 이미 설치했다면 앱의 **From …** 버튼에서 **Shrimpwoo/lysviewv2.1**을 선택하고 출처 변경을 확인합니다.
    USB로 설치한 앱은 Homebrew에서 덮어쓸 수 없습니다. QwenPlay는 Lysview와 앱 ID가 같으므로 교체하지 마세요.
 4. 앱을 열고 아이폰을 연결합니다. 대시보드에서는 **CarPlay**를 누릅니다. 처음에 영상이 작게 나오면 아이폰을 분리했다가 다시 연결하세요.
 
-**이전 버전 복원**은 **Installed → 앱 선택 → Versions**에서 가능합니다. Lysview 2.1.5부터 2.1.0까지의 버전과 원본 Lysview 2.0.2 및 Lysview CarPlay 1.0.0을 보존했습니다. 복원 후에도 Sensus를 완전히 재시작하세요.
+**이전 버전 복원**은 **Installed → 앱 선택 → Versions**에서 가능합니다. Lysview 2.1.6부터 2.1.0까지의 버전과 원본 Lysview 2.0.2 및 Lysview CarPlay 1.0.0을 보존했습니다. 복원 후에도 Sensus를 완전히 재시작하세요.
+
+## What changed in 2.1.7
+
+**Full height** preserves the native scale. When the 640-wide map plane starts below the top of the active output, Lysview now reduces the upper margin just enough to fit 440 rows if possible. The standard 480-row layout at Y = 0 still uses rows 40–479. If fewer than 440 rows are available, the previous framing is retained. **The cluster can still hide the bottom of the map. On-car verification is pending.**
+
+While parked, use **Settings → Wheel → Test 440** with a live full-height map. The first row is marked in amber, row 384 in cyan and row 440 in green, with white ticks every eight rows between them. The marks disappear after ten seconds. The buffer result checks the centre pixel of each lower line after copying. Compare it with the lines you can actually see on the cluster.
 
 ## What changed in 2.1.6
 

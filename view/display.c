@@ -14,6 +14,7 @@
  *
  * Nothing here runs before it is asked for. */
 #include "unit.h"
+#include "map_output.h"
 
 volatile int display_state;                            /* DISPLAY_... */
 
@@ -53,7 +54,7 @@ static void unmap(u8 *va)
 static int in_ram(u32 at, u32 bytes) { return !(at & 15) && bytes && bytes <= MOST_BYTES && at >= RAM && at < RAM_END && bytes <= RAM_END - at; }
 
 /* ---- the display chip ---- */
-typedef struct { int out, n, w, h, kind, middle, shown, hidden; u32 at, also, start, stride, bytes, mode, format; } plane;
+typedef struct { int out, n, w, h, out_h, dest_y, kind, middle, shown, hidden; u32 at, also, start, stride, bytes, mode, format; } plane;
 static volatile u8 *du;
 #define REG(at) (*(volatile u32 *)(du + (at)))
 static const u32 OUT[3] = { 0, 0x30000, 0x40000 }, GROUP[3] = { 0, 0, 0x40000 }, ORDER[3] = { 0x11020, 0x11024, 0x51020 };
@@ -91,6 +92,8 @@ static int planes(plane *p, int tell)
       u32 r = GROUP[out] + (u32)q.n * 0x100;
       u32 sx = REG(r + 0x30), sy = REG(r + 0x34), deep;
       q.mode = REG(r); q.format = REG(r + 0x90); q.at = REG(r + 0x20) & ~15u; q.w = (int)REG(r + 0x10); q.h = (int)REG(r + 0x14);
+      q.out_h = h;
+      q.dest_y = (int)REG(r + 0x1C);
       deep = (q.format & 7) >= 1 && (q.format & 7) <= 3;
       q.stride = REG(r + 4) * (deep ? 4 : 2);          /* counted in dots */
       q.also = REG(r + 0x24) & ~15u;                   /* the second picture: the unit changes from one to the other without a new address */
@@ -104,7 +107,7 @@ static int planes(plane *p, int tell)
       }
       if (!in_ram(q.at, q.bytes)) { q.kind = NOT_DRAWN; q.bytes = 0; }
       if (q.also == q.at || !in_ram(q.also, q.bytes)) q.also = 0;
-      if (tell) LOG("[screen]   plane %d: %d x %d at %d,%d from %u,%u, row %u, mode %x, format %x, alpha %x, pictures at %x %x %x, on show %d: %s", q.n, q.w, q.h, REG(r + 0x18), REG(r + 0x1C), sx, sy, q.stride,
+      if (tell) LOG("[screen]   plane %d: %d x %d at %d,%d from %u,%u, row %u, mode %x, format %x, alpha %x, pictures at %x %x %x, on show %d: %s", q.n, q.w, q.h, REG(r + 0x18), q.dest_y, sx, sy, q.stride,
                     q.mode, q.format, REG(r + 8), REG(r + 0x20), REG(r + 0x24), REG(r + 0x28), q.shown, q.kind ? q.middle ? "the middle screen" : "can be drawn" : "cannot be drawn");
       p[n++] = q;
     }
@@ -116,6 +119,43 @@ static int planes(plane *p, int tell)
 static struct { u32 at, bytes, stamp; u8 *va, *old; } buffer[MOST_BUFFERS];
 static int buffers;
 static volatile int wanted;                            /* what display_show was last called with */
+
+/* Only the established 640-wide map output can run the parked check.
+ * Publish one complete geometry sample to the UI, never a picture. */
+static volatile u32 map_geometry, check_started;
+static volatile int check_result;
+
+static u32 geometry_of(const plane *p)
+{
+  if (p->out != 1 || p->middle || !p->kind || p->w != MAP_W ||
+      p->h < MAP_H || p->h > 1023 || p->out_h < MAP_H || p->out_h > 1023 ||
+      p->dest_y < 0 || p->dest_y >= p->out_h) return 0;
+  return (u32)p->h | (u32)p->out_h << 10 | (u32)p->dest_y << 20;
+}
+
+void display_check(int on)
+{
+  if (!on) { check_started = 0; return; }
+  if (!map_geometry || display_state != DISPLAY_MAP || map_state != MAP_LIVE ||
+      map_output_rows(map_kind, map_rows, map_full) != MAP_FULL_H) return;
+  check_result = 0;
+  u32 now = GetTickCount();
+  check_started = now ? now : 1;
+}
+
+int display_report(char *out, int cap, const char **result)
+{
+  static const char *const readings[] = { "", "No marks read back", "384 only in buffer",
+                                         "440 only in buffer", "384 + 440 in buffer" };
+  u32 g = map_geometry;
+  *result = "";
+  if (!g) { out[0] = 0; return 0; }
+  int height = g & 1023, scan = (g >> 10) & 1023, y = g >> 20;
+  int top = map_output_top(height, scan, y, MAP_FULL_H), end = top + MAP_FULL_H;
+  fmt(out, cap, "Plane %d | Out %d | Y %d | Map %d-%d", height, scan, y, top, (end < height ? end : height) - 1);
+  *result = readings[check_result];
+  return check_started != 0;
+}
 
 static u32 colour(int kind, int r, int g, int b)
 {
@@ -129,11 +169,13 @@ static int byte(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
  * shorter that takes the less of a half new picture is seen. When the car changes to its other picture only the second step is done again. */
 static u32 *ready;
 static u32 ready_dots, ready_number;
-static int ready_plane = -1, ready_w, ready_h;
+static int ready_plane = -1, ready_w, ready_h, ready_check;
 
-static int make_ready(const plane *p, const u8 *y, const u8 *uv, const u32 *rgb, int w, int h)
+static int make_ready(const plane *p, const u8 *y, const u8 *uv, const u32 *rgb, int w, int h, int check)
 {
-  int top = p->h / 12, left = (p->w - w) / 2;            /* dot for dot. Above that the display has a line of text of its own (seen in photos of one car) */
+  int full = y && w == MAP_W && h == MAP_FULL_H && geometry_of(p);
+  int top = full ? map_output_top(p->h, p->out_h, p->dest_y, h) : p->h / 12;
+  int left = (p->w - w) / 2;
   u32 dots = (u32)p->w * (u32)p->h;
   ready_plane = -1;                                    /* both display paths share this buffer */
   if (dots > ready_dots) {
@@ -157,6 +199,7 @@ static int make_ready(const plane *p, const u8 *y, const u8 *uv, const u32 *rgb,
     }
     for (; i < p->w; i++) row[i] = 0xFF000000u;
   }
+  if (check && full) map_mark_edges(ready, p->h, top);
   return 1;
 }
 
@@ -171,6 +214,23 @@ static void go_over(const plane *p, u8 *to)
     for (int i = 0; i < p->w; i++) small[i] = (u16)colour(p->kind, row[i] >> 16 & 255, row[i] >> 8 & 255, row[i] & 255);
     copy_fast(o, small, (u32)p->w * 2);
   }
+}
+
+/* Check the centre pixel of each line in the mapped destination after
+ * conversion and copy. This cannot measure a mask added by the cluster. */
+static int map_has_edge(const plane *p, const u8 *to, int row, u32 ink)
+{
+  if (row < 0 || row >= p->h) return 0;
+  const u8 *line = to + p->start + (u32)row * p->stride;
+  if (p->kind == ARGB8888) return ((const volatile u32 *)line)[MAP_W / 2] == ink;
+  return ((const volatile u16 *)line)[MAP_W / 2] == colour(p->kind, ink >> 16 & 255, ink >> 8 & 255, ink & 255);
+}
+
+static void read_marks(const plane *p, const u8 *to)
+{
+  int top = map_output_top(p->h, p->out_h, p->dest_y, MAP_FULL_H);
+  check_result = 1 + map_has_edge(p, to, top + MAP_H - 1, MAP_EDGE_384)
+                 + 2 * map_has_edge(p, to, top + MAP_FULL_H - 1, MAP_EDGE_440);
 }
 
 static int buffer_of(const plane *p, u32 at)
@@ -311,12 +371,13 @@ static void aside_end(void)
   if (aside.piece) { gfx.end(aside.piece); aside.piece = 0; }
 }
 
-static void aside_show(const plane *p)                 /* what is ready goes where nothing is on show, then the layer is led there: no half picture is seen */
+static void aside_show(const plane *p, int check)      /* prepare the next picture off screen before switching */
 {
   aside.slot ^= 1;
   u8 *to = aside.va + (aside.slot ? aside.room : 0);
   go_over(p, to);
   (void)*(volatile u32 *)(to + p->bytes - 4);          /* read back: all has arrived there */
+  if (check) read_marks(p, to);
   lead(aside.reg, aside.at + (aside.slot ? aside.room : 0), aside.at + (aside.slot ? aside.room : 0));
   aside.led = GetTickCount();
   if (p->hidden && aside.shows < 20 && !REG(ORDER[1])) {      /* shown only now that our picture is there. A car that hides it again and again has its reason */
@@ -327,6 +388,8 @@ static void aside_show(const plane *p)                 /* what is ready goes whe
 
 static void put_back(void)
 {
+  map_geometry = check_started = 0;
+  check_result = 0;
   aside_end();
   while (buffers) {
     buffers--;
@@ -341,6 +404,8 @@ static DWORD show_thread(void *unused)
   static plane p[MOST_PLANES];
   u32 before[MOST_PLANES] = { 0 }, began = GetTickCount(), drawn = 0, changed = 0, spent = 0, number = 1, seen = 0, last = 0, cost = 0, shown = 0;
   int what = wanted, there = 0, end = DISPLAY_OFF, last_top = -1, last_height = 0;
+  u32 last_check = 0, last_geometry = 0;
+  int last_target = -1;
   (void)unused;
   touch_stack(8);
   ready_plane = -1;
@@ -364,13 +429,32 @@ static DWORD show_thread(void *unused)
         continue;
       }
     }
-    /* Reframe even a stationary map immediately, without resampling any pixels. */
-    if (top != last_top || h != last_height || (seen != newest && t - last >= PICTURE_MS && t - last >= 2 * cost)) {
-      number++; last = t; seen = newest; last_top = top; last_height = h;
+    int n = planes(p, 0), target = -1;
+    u32 geometry = 0;
+    if (what == DISPLAY_MAP && top >= 0 && h == MAP_FULL_H) {
+      for (int i = 0; i < n; i++) {
+        if (p[i].hidden && aside_never) continue;
+        geometry = geometry_of(&p[i]);
+        if (geometry) { target = i; break; }
+      }
     }
-    int n = planes(p, 0);
+    int target_changed = geometry != last_geometry || target != last_target;
+    if (target_changed || top != last_top) {
+      map_geometry = check_started = 0;
+      check_result = 0;
+    }
+    u32 start = check_started;
+    if (start && !map_check_active(start, GetTickCount())) check_started = start = 0;
+    /* Even a stationary map must lose its marks on expiry. Invalidate both
+     * drawing paths if the active scan or plane position changes. */
+    if (top != last_top || h != last_height || start != last_check || target_changed ||
+        (seen != newest && t - last >= PICTURE_MS && t - last >= 2 * cost)) {
+      number++; last = t; seen = newest; last_top = top; last_height = h;
+      last_check = start; last_geometry = geometry; last_target = target;
+    }
     for (int i = 0; i < n; i++) {
       if (p[i].middle || !p[i].kind || (p[i].hidden && aside_never)) continue;      /* a hidden one painted over would show the car's own map at every change */
+      int check = i == target && start != 0;
       there = 1;
       if (aside.on && (taken_back() || p[i].bytes > aside.room || aside.again > 20)) { LOG("[screen] layer %d is given back: %u bytes, set up again %u times", aside.layer, p[i].bytes, aside.again); aside_never = 1; put_back(); break; }      /* with the next look the other way */
       int was_on = aside.on;
@@ -386,8 +470,9 @@ static DWORD show_thread(void *unused)
         if (before[i] != 1u + (u32)p[i].shown) { before[i] = 1u + (u32)p[i].shown; changed++; }      /* unseen now */
         if (shown == number && !again && !(p[i].hidden && aside.shows < 20)) continue;
         u32 s = GetTickCount();
-        if (!make_ready(&p[i], y, uv, rgb, w, h)) continue;
-        aside_show(&p[i]);
+        if (!make_ready(&p[i], y, uv, rgb, w, h, check)) continue;
+        aside_show(&p[i], check);
+        if (i == target) map_geometry = geometry;
         shown = number; drawn++; cost = GetTickCount() - s; spent += cost;
         continue;
       }
@@ -400,14 +485,16 @@ static DWORD show_thread(void *unused)
       if (flipped) { before[i] = now; changed++; }
       if (!flipped && buffer[b].stamp == number) continue;
       u32 s = GetTickCount();
-      if (ready_plane != i || ready_number != number || ready_w != p[i].w || ready_h != p[i].h) {
-        if (!make_ready(&p[i], y, uv, rgb, w, h)) continue;
+      if (ready_plane != i || ready_number != number || ready_w != p[i].w || ready_h != p[i].h || ready_check != check) {
+        if (!make_ready(&p[i], y, uv, rgb, w, h, check)) continue;
         ready_plane = i; ready_number = number;
-        ready_w = p[i].w; ready_h = p[i].h;
+        ready_w = p[i].w; ready_h = p[i].h; ready_check = check;
       }
       int other = c >= 0 && p[i].shown;                /* the one on show first */
       go_over(&p[i], buffer[other ? c : b].va);
+      if (check) read_marks(&p[i], buffer[other ? c : b].va);
       if (c >= 0) go_over(&p[i], buffer[other ? b : c].va);
+      if (i == target) map_geometry = geometry;
       buffer[b].stamp = number;
       drawn++; cost = GetTickCount() - s; spent += cost;      /* never more than half of the time: the middle screen comes first */
     }

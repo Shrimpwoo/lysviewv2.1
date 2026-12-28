@@ -203,6 +203,7 @@ public:
 #ifndef CARPLAY_ONLY
     else if (what == 46 && map_has_view(map_kind) && map_wanted()) map_view_set(v);
     else if (what == 47 && map_has_view(map_kind) && map_wanted()) map_full_set(v);
+    else if (what == 48) display_check(v == 1 && last.layoutState == 4);
 #endif
     else if (what == 30) android_set(v);
     else if (what == 31) { android_page = v != 0; show(); }
@@ -353,6 +354,12 @@ private:
     set("mapCardRestart", target.height == MAP_GUIDANCE && target.safe_y != map_guidance_y &&
         (map_rows == MAP_GUIDANCE || (!map_rows && map_requested_rows == MAP_GUIDANCE)));
     set("mapShownRows", map_state == MAP_LIVE ? map_output_rows(map_kind, map_rows, map_full) : 0);
+    char output[80];
+    const char *result;
+    int checking = display_report(output, sizeof output, &result);
+    set_ascii("mapOutput", output);
+    set_ascii("mapCheckResult", result);
+    set("mapChecking", checking);
 #endif
     if (beats % 100 == 1) { car_beat(); set_ascii("carSays", car_says); place_beat(); set_ascii("at", online_at); }
     set("granted", online_granted);

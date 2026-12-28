@@ -1,5 +1,6 @@
 /* The phone renders roads, the marker and any directions together. Keep all
- * 640 columns. Full height uses the last 56 rows of the existing map plane. */
+ * 640 columns. Full height takes 56 extra source rows. Placement on the
+ * output plane is separate from the source crop (map_output.h). */
 #pragma once
 #include "util.h"
 

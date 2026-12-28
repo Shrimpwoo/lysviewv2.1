@@ -16,30 +16,40 @@ class WheelMap(unittest.TestCase):
     def setUpClass(cls):
         fps.CarPlayFps.setUpClass()
 
-    def test_map_view(self):
-        view = QQuickView()
+    def setUp(self):
+        self.view = view = QQuickView()
         self.addCleanup(view.close)
         view.setSource(QUrl.fromLocalFile(str(fps.BUILD / "pkg/qml/main.qml")))
         self.assertEqual(view.status(), QQuickView.Ready, [e.toString() for e in view.errors()])
         view.show()
-        plane = view.rootObject()
+        self.plane = view.rootObject()
+        self.commands = []
+        self.plane.command.connect(lambda what, value: self.commands.append((what, value)))
+        self.tell(safeX=10, safeY=56, safeWidth=748, safeHeight=856, freeY=56, greeted=True,
+                  pace=0, layoutState=4, page="wheel", map=5, kind=1,
+                  mapRows=384, mapShownRows=384, mapRequestedRows=384)
 
-        def tell(**values):
-            for name, value in values.items():
-                self.assertTrue(plane.setProperty(name, value), name)
-            QTest.qWait(30)
+    def tell(self, **values):
+        for name, value in values.items():
+            self.assertTrue(self.plane.setProperty(name, value), name)
+        QTest.qWait(30)
 
-        def item(name):
-            found = plane.findChild(QQuickItem, name)
-            self.assertIsNotNone(found, name)
-            return found
+    def item(self, name):
+        found = self.plane.findChild(QQuickItem, name)
+        self.assertIsNotNone(found, name)
+        return found
 
-        tell(safeX=10, safeY=56, safeWidth=748, safeHeight=856, freeY=56, greeted=True,
-             pace=0, layoutState=4, page="wheel", map=5, kind=1,
-             mapRows=384, mapShownRows=384, mapRequestedRows=384)
+    def tap(self, button, expected=None):
+        self.commands.clear()
+        point = button.mapToScene(button.boundingRect().center()).toPoint()
+        QTest.mouseClick(self.view, Qt.LeftButton, Qt.NoModifier, point)
+        self.assertEqual(self.commands, [expected] if expected else [])
+
+    def test_map_view(self):
+        item, tell, tap = self.item, self.tell, self.tap
         map_view, full = item("mapView"), item("mapFull")
         self.assertEqual(full.property("name"), "Full height")
-        self.assertEqual(plane.property("mapFull"), 0)
+        self.assertEqual(self.plane.property("mapFull"), 0)
         self.assertFalse(full.property("on"))
         self.assertTrue(map_view.isEnabled())
         self.assertEqual(map_view.property("current"), 0)
@@ -75,14 +85,6 @@ class WheelMap(unittest.TestCase):
 
         parts = options(item("part"), ["Map and turn", "Map", "Next turn"])
         choices = options(map_view, ["Original", "Ahead", "More ahead"])
-        commands = []
-        plane.command.connect(lambda what, value: commands.append((what, value)))
-
-        def tap(button, expected=None):
-            commands.clear()
-            point = button.mapToScene(button.boundingRect().center()).toPoint()
-            QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, point)
-            self.assertEqual(commands, [expected] if expected else [])
 
         def detail(expected, **values):
             tell(**values)
@@ -94,7 +96,7 @@ class WheelMap(unittest.TestCase):
                     self.assertFalse(text.property("truncated"), message)
                     self.assertLessEqual(text.implicitWidth(), text.width(), message)
 
-        # Native echoes distinguish requested, received and visible rows.
+        # Native echoes distinguish requested, received and cropped rows.
         targets = (((384, 704, 704), (384, 576, 576)),
                    ((448, 704, 704), (448, 576, 576)))
         for kind in (0, 1):
@@ -119,7 +121,7 @@ class WheelMap(unittest.TestCase):
                         detail("Waiting for %d rows" % target, mapRequestedRows=target, mapRows=0)
                         detail("Only 384 rows", mapRows=384, mapShownRows=384)
                         detail("Other size", mapRows=-1)
-                    detail("640 x %d · showing %d rows" % (target, shown),
+                    detail("640 x %d · crop %d rows" % (target, shown),
                            mapRequestedRows=target, mapRows=target, mapShownRows=shown)
             tap(full, (47, 0))
             tell(mapFull=0, mapTargetRows=384, mapRequestedRows=384, mapRows=384, mapShownRows=384)
@@ -132,16 +134,17 @@ class WheelMap(unittest.TestCase):
         detail("Restart Sensus for 704 rows", kind=0, map=6, mapTargetRows=704)
         self.assertIn("Restart", item("map").property("detail"))
         detail("Restart Sensus for 704 rows", map=5, mapRequestedRows=448, mapRows=448)
-        detail("640 x 704 · showing 384 rows", mapRequestedRows=704, mapRows=704)
+        detail("640 x 704 · crop 384 rows", mapRequestedRows=704, mapRows=704)
         tap(full, (47, 1))
-        detail("640 x 704 · showing 440 rows", mapFull=1, mapShownRows=440)
+        detail("640 x 704 · crop 440 rows", mapFull=1, mapShownRows=440)
+        self.assertIn("cluster may hide", full.property("detail"))
         # A retained 704-row stream can still have the previous card position.
         detail("Restart Sensus to align turns at top", mapView=2, mapCardRestart=True)
         detail("Restart Sensus to align turns at top", mapRows=0, map=1)
         detail("Restart Sensus to align turns at top", mapRows=704, map=6)
-        detail("640 x 704 · showing 440 rows", map=5, mapCardRestart=False)
+        detail("640 x 704 · crop 440 rows", map=5, mapCardRestart=False)
         detail("Restart Sensus to align turns at top", mapFull=0, mapShownRows=384, mapCardRestart=True)
-        detail("640 x 704 · showing 384 rows", mapCardRestart=False)
+        detail("640 x 704 · crop 384 rows", mapCardRestart=False)
 
         # Switching back to Original keeps the live map until restart.
         for kind, rows in ((0, 704), (1, 576)):
@@ -163,6 +166,60 @@ class WheelMap(unittest.TestCase):
         for kind in (0, 1):
             detail("Turn on", map=0, kind=kind)
             disabled()
+
+    def test_buffer_check(self):
+        box, note, button = (self.item(n) for n in ("box", "wheelNote", "mapCheck"))
+        output = "Plane 480 | Out 480 | Y 0 | Map 40-479"
+        self.tell(display=2, mapFull=1, mapShownRows=440, kind=0, mapRows=704, mapTargetRows=704)
+        self.assertFalse(button.isVisible())
+        self.assertIn("stutters", note.property("text"))
+
+        def check_note(label, message):
+            self.assertTrue(button.isVisible() and note.isVisible())
+            self.assertEqual(button.property("label"), label)
+            self.assertEqual(note.property("lineCount"), 2)
+            self.assertEqual(note.property("text").splitlines()[0], self.plane.property("mapOutput"))
+            self.assertIn(message, note.property("text").splitlines()[1])
+            self.assertLessEqual(note.implicitWidth(), note.width())
+            self.assertFalse(note.property("truncated"))
+            text = next(c for c in button.childItems() if c.property("text") == label)
+            self.assertTrue(button.boundingRect().contains(text.mapRectToItem(button, text.boundingRect())))
+            a, b = (c.mapRectToItem(box, c.boundingRect()) for c in (note, button))
+            self.assertFalse(a.intersects(b))
+            panel = self.item("gauge").parentItem().parentItem()
+            for bounds in (a, b):
+                self.assertTrue(box.boundingRect().contains(bounds))
+                self.assertGreaterEqual(bounds.top(), panel.mapRectToItem(box, panel.boundingRect()).bottom())
+
+        self.tell(mapOutput=output)
+        check_note("Test 440", "only while parked")
+        self.tap(button, (48, 1))
+        self.tell(mapChecking=True)
+        check_note("Stop test", "10 seconds")
+        self.tap(button, (48, 0))
+        self.tell(mapChecking=False, mapCheckResult="384 + 440 in buffer")
+        check_note("Test 440", "384 + 440 in buffer")
+        self.tell(kind=1, mapRows=576, mapTargetRows=576, mapOutput="Plane 480 | Out 480 | Y 16 | Map 24-463")
+        check_note("Test 440", "384 + 440 in buffer")
+
+        for lost in (dict(display=3), dict(map=6), dict(kind=2), dict(mapFull=0),
+                     dict(mapShownRows=384), dict(mapOutput=""), dict(page="home"),
+                     dict(layoutState=3), dict(androidShown=True)):
+            with self.subTest(lost=lost):
+                self.tap(button, (48, 1))
+                self.tell(mapChecking=True)
+                self.commands.clear()
+                self.tell(**lost)
+                self.assertFalse(button.isVisible())
+                self.assertEqual([c for c in self.commands if c[0] == 48], [(48, 0)])
+                if note.isVisible():
+                    self.assertIn("stutters", note.property("text"))
+                self.tell(mapChecking=False, display=2, map=5, kind=1, mapFull=1, mapShownRows=440,
+                          mapOutput=output, layoutState=4, page="wheel", androidShown=False)
+        self.tell(page="home")
+        self.commands.clear()
+        self.tell(mapChecking=True)  # late native acknowledgement
+        self.assertEqual(self.commands, [(48, 0)])
 
 
 if __name__ == "__main__":

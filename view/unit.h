@@ -127,6 +127,10 @@ enum { DISPLAY_NONE = -1, DISPLAY_OFF, DISPLAY_MAP = 2, DISPLAY_GAUGE };      /*
 extern volatile int display_state;
 void display_crashed(void);                            /* start.c, before anything else */
 void display_show(int what);                           /* 0: off, 2: the iPhone's map, 3: gauge.c's picture */
+#ifndef CARPLAY_ONLY
+void display_check(int on);                            /* temporary marks on the full map */
+int display_report(char *out, int cap, const char **result);
+#endif
 /* ---- gauge.c ---- */
 enum { GAUGE_W = 640, GAUGE_H = 384 };                 /* the rows of the driver display that can be seen, as in map.c */
 extern volatile int gauge_on;

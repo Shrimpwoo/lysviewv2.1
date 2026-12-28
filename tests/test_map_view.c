@@ -1,5 +1,6 @@
 /* Build on a PC with view/h264.c. Synthetic NV12 input, no vehicle needed. */
 #include "../view/map_view.h"
+#include "../view/map_output.h"
 #include "../view/h264.h"
 
 #define CHECK(c) do { if (!(c)) return __LINE__; } while (0)
@@ -109,9 +110,45 @@ static int live_card(void)
   return 0;
 }
 
+static int output(void)
+{
+  CHECK(map_output_top(480, 480, 0, 440) == 40);
+  CHECK(map_output_top(480, 480, 16, 440) == 24);
+  CHECK(map_output_top(480, 480, 40, 440) == 0);
+  CHECK(map_output_top(448, 480, 32, 440) == 8);
+  CHECK(map_output_top(480, 424, 0, 440) == 40);
+  CHECK(map_output_top(480, 480, -1, 440) == 40);
+  CHECK(map_output_top(480, 480, 16, 384) == 40);
+  CHECK(!map_check_active(0, 0));
+  CHECK(map_check_active(5, 10004) && !map_check_active(5, 10005));
+  CHECK(map_check_active(0xfffffff0u, 8) && !map_check_active(0xfffffff0u, 9984));
+
+  static u32 image[MAP_W * 480 + 2];
+  for (int height = 384; height <= 480; height++) {
+    int top = map_output_top(height, 480, 0, 440);
+    u32 *map = image + 1;
+    memset(image, 0, sizeof image);
+    map_mark_edges(map, height, top);
+    CHECK(!image[0] && !map[height * MAP_W]);
+    for (int j = 0; j < height; j++) {
+      u32 *row = map + j * MAP_W;
+      CHECK(!row[0] && !row[MAP_W - 1]);
+      if (j < top || j >= top + 440) CHECK(!row[MAP_W / 2]);
+      if (j == top) CHECK(row[MAP_W / 2] == 0xFFFFAD20u);
+      if (j == top + 383) CHECK(row[MAP_W / 2] == MAP_EDGE_384);
+      if (j == top + 439) CHECK(row[MAP_W / 2] == MAP_EDGE_440);
+      if (j > top + 383 && j < top + 439 && (j - top + 1) % 8 == 0)
+        CHECK(row[MAP_W / 2 + 80] == 0xFFFFFFFFu);
+    }
+  }
+  return 0;
+}
+
 int main(void)
 {
   int result = requests();
+  if (result) return result;
+  result = output();
   if (result) return result;
   for (unsigned i = 0; i < sizeof pixels; i++) pixels[i] = (u8)(i + 7 * (i / MAP_W));
   /* Baseline SPS suffixes, including 2.1.3 streams retained until restart.

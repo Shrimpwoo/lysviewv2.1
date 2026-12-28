@@ -33,6 +33,9 @@ Item {
     property int mapView: 0                       // command 46, Original / Ahead / More ahead
     property int mapFull: 0                       // command 47, include the lower 56 rows
     property int mapShownRows: 0                  // window height available from the incoming stream
+    property string mapOutput: ""                 // rendered plane and map bounds, before the cluster's overlays
+    property bool mapChecking: false              // command 48, start (1) or stop (0) the native ten-second test
+    property string mapCheckResult: ""
     property int mapRows: 0                       // actual height reported by the iPhone stream
     property int mapRequestedRows: 0              // initial request, zero when unknown
     property int mapTargetRows: 384               // selected layout on the next Sensus start
@@ -395,6 +398,7 @@ Item {
                 Stop { objectName: "pictureStop"; name: "Picture of the car"; last: true; reached: plane.picture > 0; detail: plane.picture ? "Your own" : "The app's. Your own comes from a USB stick." }
             }
             Panel {
+                id: wheelPanel
                 y: 190
                 visible: plane.full && plane.page === "wheel"
                 Toggle {
@@ -417,7 +421,7 @@ Item {
                         if (plane.mapCardRestart) return "Restart Sensus to align turns at top"
                         if (plane.map === 6) return restart
                         if (plane.kind === 2) return rows > 384 || plane.mapRequestedRows > 384 ? restart : "Select a map above to adjust"
-                        if (rows === target && plane.mapShownRows > 0) return "640 x " + rows + " · showing " + plane.mapShownRows + " rows"
+                        if (rows === target && plane.mapShownRows > 0) return "640 x " + rows + " · crop " + plane.mapShownRows + " rows"
                         if (rows === target) return "640 x " + rows + " · waiting for video"
                         if (rows !== 0 && rows !== 384 && rows !== 448 && rows !== 480 && rows !== 576 && rows !== 704) return "Other size · Original view"
                         if ((rows === 576 || rows === 704) && plane.mapView === 0) return "Original · " + target + " rows after restart"
@@ -440,7 +444,7 @@ Item {
                     onTapped: plane.command(47, on ? 0 : 1)
                     detail: !enabled ? "Available with a map"
                           : !on ? "Extend the map down by 56 pixels"
-                          : plane.mapShownRows === 440 ? "440 rows · Car text may stay visible"
+                          : plane.mapShownRows === 440 ? "The cluster may hide the bottom of the map"
                           : "Needs a taller map from the iPhone"
                 }
                 Choice {
@@ -457,10 +461,28 @@ Item {
             }
             Text {
                 objectName: "wheelNote"
-                x: 40; width: parent.width - 80; visible: plane.full && plane.page === "wheel"
-                y: 776
-                color: theme.text2; font.pixelSize: 20; wrapMode: Text.WordWrap
-                text: "Show the car's own map behind the wheel first. Turn this feature off if CarPlay stutters, freezes or stops."
+                x: 40; y: mapCheck.visible ? 782 : 776
+                width: mapCheck.visible ? mapCheck.x - x - 12 : parent.width - 80
+                visible: wheelPanel.visible
+                color: theme.text2; font.pixelSize: 20; textFormat: Text.PlainText
+                wrapMode: mapCheck.visible ? Text.NoWrap : Text.WordWrap
+                text: !mapCheck.visible ? "Show the car's own map behind the wheel first. Turn this feature off if CarPlay stutters, freezes or stops."
+                    : plane.mapOutput + "\n" + (plane.mapChecking ? "Test running · Stay parked for 10 seconds"
+                    : plane.mapCheckResult ? plane.mapCheckResult + " · Parked only" : "Test only while parked · 10 seconds")
+            }
+            Key {
+                id: mapCheck
+                objectName: "mapCheck"
+                x: parent.width - width - 24; y: 776; width: 176; height: 66; radius: 33
+                visible: wheelPanel.visible && plane.display === 2 && plane.map === 5
+                         && (plane.kind === 0 || plane.kind === 1) && plane.mapFull === 1
+                         && plane.mapShownRows === 440 && plane.mapOutput !== ""
+                strong: plane.mapChecking
+                label: plane.mapChecking ? "Stop test" : "Test 440"
+                onTapped: plane.command(48, plane.mapChecking ? 0 : 1)
+                // A native start acknowledgement can arrive after the user leaves.
+                property bool mustStop: plane.mapChecking && !visible
+                onMustStopChanged: if (mustStop) plane.command(48, 0)
             }
             Weather { objectName: "weatherPage"; anchors.fill: parent; visible: plane.full && plane.page === "weather"; onPlaceAsked: { plane.townFor = "weather"; plane.page = "town" } }
             Fuel { objectName: "fuelPage"; anchors.fill: parent; visible: plane.full && plane.page === "fuel"; onPlaceAsked: { plane.townFor = "fuel"; plane.page = "town" } }
