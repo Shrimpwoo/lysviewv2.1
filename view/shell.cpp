@@ -200,6 +200,9 @@ public:
     else if (what == 21 && v >= 0 && v <= 3) gauge_set(v);
     else if (what == 22 && v >= 0) accent_set(v);
     else if (what == 44) map_way(v != 0);
+#ifndef CARPLAY_ONLY
+    else if (what == 46 && map_kind == KIND_MAP && map_wanted()) map_zoom_set(v);
+#endif
     else if (what == 30) android_set(v);
     else if (what == 31) { android_page = v != 0; show(); }
     else if (what == 32) android_command(LINK_RETRY, 0);
@@ -341,6 +344,9 @@ private:
     if (text != web_words && url) { web_words = text; set_text("webUrl", url); set_text("webTitle", title); }
     set("car", carplay_link); set("size", carplay_size); set("live", carplay_live);
     set("display", display_state); set("map", map_state); set("kind", map_kind); set("chip", map_chip); set("look", look_state); set("gauge", gauge_on); set("accent", accent_state); set("picture", own_picture);
+#ifndef CARPLAY_ONLY
+    set("mapZoom", map_zoom);
+#endif
     if (beats % 100 == 1) { car_beat(); set_ascii("carSays", car_says); place_beat(); set_ascii("at", online_at); }
     set("granted", online_granted);
     gauge_beat();

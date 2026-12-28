@@ -517,6 +517,16 @@ static const wchar_t *const LOOK[2] = { L"look-light", L"look-dark" };
 void look_set(int look) { for (int i = 0; i < 2; i++) if (look == i + 1) leave_mark(LOOK[i]); else DeleteFileW(kept(LOOK[i])); look_state = look; }
 int has_mark(const wchar_t *name) { return there(name); }
 void keep_mark(const wchar_t *name, int on) { if (on) leave_mark(name); else DeleteFileW(kept(name)); }
+#ifndef CARPLAY_ONLY
+volatile int map_zoom;
+static const wchar_t *const ZOOM[3] = { 0, L"map-zoom-4-3", L"map-zoom-3-2" };
+void map_zoom_set(int zoom)
+{
+  if (zoom < 0 || zoom > 2) return;
+  for (int i = 1; i <= 2; i++) keep_mark(ZOOM[i], zoom == i);
+  map_zoom = zoom;
+}
+#endif
 enum { ACCENTS = 5 };
 volatile int accent_state;
 static const wchar_t *const ACCENT[ACCENTS] = { 0, L"accent-1", L"accent-2", L"accent-3", L"accent-4" };
@@ -526,6 +536,9 @@ static void choices_remembered(void)
   look_state = there(LOOK[0]) ? 1 : there(LOOK[1]) ? 2 : 0;
   gauge_on = there(L"gauge");
   map_chip = there(L"chip-map");
+#ifndef CARPLAY_ONLY
+  map_zoom = there(ZOOM[1]) ? 1 : there(ZOOM[2]) ? 2 : 0;
+#endif
   if (there(L"soft-try")) { LOGE("[map] the last start ended while the processor's decoder began: the unit's own is used"); DeleteFileW(kept(L"soft-try")); map_chip = 1; leave_mark(L"chip-map"); }
   for (int i = 1; i < ACCENTS; i++) if (there(ACCENT[i])) accent_state = i;
 }

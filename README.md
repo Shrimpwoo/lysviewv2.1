@@ -1,4 +1,24 @@
-# Lysview 2.1.0 · CarPlay FPS
+# Lysview 2.1.1 · 계기판 지도 확대와 CarPlay FPS
+
+## 네이버 지도에서 현위치를 아래쪽에 표시하기
+
+**Lysview** 대시보드에서 **Wheel map**을 열거나 **Settings → Wheel**로 이동하세요.
+
+1. **iPhone's map**을 켜고 **It shows → Map**을 선택합니다. 재연결 안내가 뜨면 아이폰을 분리했다가 다시 연결합니다.
+2. **Map zoom**에서 현재 마커 위치에 맞춰 배율을 선택합니다. 배율만 바꾸면 바로 적용되며 다음 실행에도 유지됩니다.
+
+| Map zoom | 위에서 본 마커 위치 | 계기판에 보이는 범위 |
+|---|---|---|
+| Original | 아이폰이 보낸 위치 그대로 | 전체 지도 영상. 기본값 |
+| 1.33x | 원래 55%라면 약 73% | 가로 중앙 75%, 위쪽 75% |
+| 1.5x | 원래 50%라면 75% | 가로 중앙 약 67%, 위쪽 약 67% |
+
+아이폰은 도로와 마커를 한 영상으로 보냅니다. 화면 위쪽과 가로 중앙을 고정하고 지도를 같은 비율로 확대합니다.
+이미 받은 지도에서 좌우와 아래가 잘리며 전방의 새로운 구간이 추가되지는 않습니다.
+길 안내 중 마커가 너무 낮아지거나 다른 앱으로 바꿀 때는 **Original**을 선택하세요.
+네이버 지도, 티맵, Apple 지도가 이 설정을 공유합니다. **Map and turn**, **Next turn**, 중앙 화면과 Android Auto에는 적용되지 않습니다.
+
+## CarPlay FPS
 
 [Zephyre195의 Lysview](https://github.com/Zephyre195/lysviewv2.0/tree/517243def330949964a091ffeaaa52421f356426)에
 [CarPlay Full 0.1.9](https://github.com/Shrimpwoo/Volvo_Sensus_Carplay_Fullscreen_60fps/tree/9ccaf79ad01bd5b623ad04ea0c67f214fba4941f)의 녹색 FPS 표시를 적용했습니다.
@@ -12,11 +32,15 @@ CarPlay 영상 우측 상단에 약 1초마다 새 프레임 수를 표시합니
 
 1. **Repositories → Add repository**에서 `Shrimpwoo/lysviewv2.1`을 추가하고 **Refresh**를 누릅니다. Discover 목록에는 표시되지 않습니다.
 2. **Apps**에서 대시보드와 Android Auto가 필요하면 **Lysview**, CarPlay만 쓰려면 **Lysview CarPlay**를 선택합니다.
-3. 처음 설치한다면 **Install**을 누르고 버전 **2.1.0**을 확인합니다. 원본을 Homebrew로 이미 설치했다면 앱의 **From …** 버튼에서 **Shrimpwoo/lysviewv2.1**을 선택하고 출처 변경을 확인합니다.
+3. 처음이라면 **Install**을 누릅니다. 이 저장소의 Lysview 2.1.0을 쓰고 있다면 **Installed → Lysview → Update**를 누릅니다. 계기판 지도는 **Lysview 2.1.1**에서 지원하며, 전용 앱 **Lysview CarPlay**는 **2.1.0**을 유지합니다. 원본을 Homebrew로 이미 설치했다면 앱의 **From …** 버튼에서 **Shrimpwoo/lysviewv2.1**을 선택하고 출처 변경을 확인합니다.
    USB로 설치한 앱은 Homebrew에서 덮어쓸 수 없습니다. QwenPlay는 Lysview와 앱 ID가 같으므로 교체하지 마세요.
 4. 앱을 열고 아이폰을 연결합니다. 대시보드에서는 **CarPlay**를 누릅니다. 처음에 영상이 작게 나오면 아이폰을 분리했다가 다시 연결하세요.
 
-**이전 버전 복원**은 **Installed → 앱 선택 → Versions**에서 가능합니다. 원본 Lysview 2.0.2와 Lysview CarPlay 1.0.0을 그대로 포함했습니다.
+**이전 버전 복원**은 **Installed → 앱 선택 → Versions**에서 가능합니다. Lysview 2.1.0, 원본 Lysview 2.0.2와 Lysview CarPlay 1.0.0을 그대로 포함했습니다.
+
+## What changed in 2.1.1
+
+In the dashboard, open **Wheel map → It shows → Map** and choose **Map zoom**. The 640 × 384 map on the 640 × 480 driver display can now be magnified from the top centre. **1.33x** moves a marker at 56.25% height to 75%. **1.5x** moves a centred marker to 75%. Both crop the sides and bottom. The setting applies to all iPhone navigation apps in map-only mode. Choose **Original** if a marker or label is cut off. Other layouts retain the original framing.
 
 ## What changed in 2.1.0
 
@@ -99,7 +123,7 @@ pip install ziglang pillow certifi
 python build.py usb AA
 ```
 
-This makes one file, `build/usb/Lysview_v2.1.0.vbf`.
+This makes one file, `build/usb/Lysview_v2.1.1.vbf`.
 
 `AA` are the version letters: two capital letters. The car skips a file whose letters it already has, so **use higher ones for
 every new file** (`AB`, `AC`, ... `BA`). Other community apps installed from USB can use the same part number (31667039), so also

@@ -271,6 +271,12 @@ void map_beat(u32 now, int session)                    /* session: 3, 4: an iPho
 
 int map_wanted(void) { return on; }
 void map_gone(void) { stop(); stream = active = 0; there = 0; tried = 0; if (on) map_state = MAP_WAITS; }      /* DiPO.exe has ended, and with it all that was in it */
-void map_set(int want, int kind) { map_kind = kind; on = want; map_mark(want, kind); changed = 1; }
+void map_set(int want, int kind)
+{
+  /* The current picture still has the old layout until the phone reconnects.
+   * Do not briefly zoom its turn card while waiting for the next map_beat. */
+  if (kind != map_kind && map_state == MAP_LIVE) map_state = MAP_REPLUG;
+  map_kind = kind; on = want; map_mark(want, kind); changed = 1;
+}
 void map_way(int chip) { map_chip = chip; keep_mark(L"chip-map", chip); }      /* from the next connection on: another decoder would need a whole picture */
 void map_was_on(int kind) { map_kind = kind; map_state = MAP_WAITS; on = 1; changed = 1; }

@@ -7,18 +7,28 @@
     {
       "id": "0x000000B9",
       "name": "Lysview",
-      "version": "2.1.0",
-      "versionCode": 14,
-      "summary": "Dashboard with full-view CarPlay, green FPS counter and Android Auto. IHU 3.2. Install only one Lysview variant. Do not run alongside CarPlay Full.",
+      "version": "2.1.1",
+      "versionCode": 15,
+      "summary": "Dashboard with CarPlay FPS and Android Auto. Wheel map > Map > Map zoom crops sides and bottom. IHU 3.2. Install only one Lysview variant. Keep CarPlay Full closed.",
       "author": "Zephyre195 + Shrimpwoo",
-      "url": "packages/0x000000B9-2.1.0.zip",
-      "size": 2414238,
-      "sha256": "cd9329f9985b1d3e6ba7e938bd4112a8f78642cac03e61c3982503c954312a46",
+      "url": "packages/0x000000B9-2.1.1.zip",
+      "size": 2415328,
+      "sha256": "07e2537b6eeb974a150a8509feb0ce4607ad943683fa08d8551abbcdebb5b4d1",
       "ihu": [
         "3.2"
       ],
       "icon": "images/0x000000B9.png",
       "versions": [
+        {
+          "version": "2.1.0",
+          "versionCode": 14,
+          "url": "packages/0x000000B9-2.1.0.zip",
+          "size": 2414238,
+          "sha256": "cd9329f9985b1d3e6ba7e938bd4112a8f78642cac03e61c3982503c954312a46",
+          "ihu": [
+            "3.2"
+          ]
+        },
         {
           "version": "2.0.2",
           "versionCode": 13,

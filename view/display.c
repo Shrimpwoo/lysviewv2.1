@@ -14,6 +14,7 @@
  *
  * Nothing here runs before it is asked for. */
 #include "unit.h"
+#include "map_zoom.h"
 
 volatile int display_state;                            /* DISPLAY_... */
 
@@ -129,17 +130,19 @@ static int byte(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
  * shorter that takes the less of a half new picture is seen. When the car changes to its other picture only the second step is done again. */
 static u32 *ready;
 static u32 ready_dots, ready_number;
-static int ready_plane = -1;
+static int ready_plane = -1, ready_w, ready_h;
 
-static int make_ready(const plane *p, const u8 *y, const u8 *uv, const u32 *rgb, int w, int h)
+static int make_ready(const plane *p, const u8 *y, const u8 *uv, const u32 *rgb, int w, int h, int zoom)
 {
   int top = p->h / 12, left = (p->w - w) / 2;            /* dot for dot. Above that the display has a line of text of its own (seen in photos of one car) */
   u32 dots = (u32)p->w * (u32)p->h;
+  ready_plane = -1;                                    /* both display paths share this buffer */
   if (dots > ready_dots) {
     if (ready) ihu_free(ready);
     ready = ihu_alloc(dots * 4); ready_dots = ready ? dots : 0;
     if (!ready) return 0;
   }
+  if (zoom && !rgb && zoom_map(ready, p->w, p->h, top, y, uv, w, h, zoom)) return 1;
   for (int j = 0; j < p->h; j++) {
     u32 *row = ready + j * p->w;
     int k = j - top, in = (y || rgb) && k >= 0 && k < h, i = 0;
@@ -339,7 +342,7 @@ static DWORD show_thread(void *unused)
 {
   static plane p[MOST_PLANES];
   u32 before[MOST_PLANES] = { 0 }, began = GetTickCount(), drawn = 0, changed = 0, spent = 0, number = 1, seen = 0, last = 0, cost = 0, shown = 0;
-  int what = wanted, there = 0, end = DISPLAY_OFF;
+  int what = wanted, there = 0, end = DISPLAY_OFF, last_zoom = 0;
   (void)unused;
   touch_stack(8);
   ready_plane = -1;
@@ -353,7 +356,11 @@ static DWORD show_thread(void *unused)
     int w = GAUGE_W, h = GAUGE_H;
     if (what == 2 && !(y = map_look(&uv, &w, &h))) { if (buffers || aside.on) put_back(); Sleep(100); continue; }
     if (what == 3 && !(rgb = gauge_look(&newest))) { if (buffers || aside.on) put_back(); Sleep(100); continue; }
-    if (seen != newest && t - last >= PICTURE_MS && t - last >= 2 * cost) { number++; last = t; seen = newest; }
+    int zoom = what == DISPLAY_MAP && map_state == MAP_LIVE && map_kind == KIND_MAP ? map_zoom : 0;
+    /* A new framing also redraws a stationary map, even with no new video frame. */
+    if (zoom != last_zoom || (seen != newest && t - last >= PICTURE_MS && t - last >= 2 * cost)) {
+      number++; last = t; seen = newest; last_zoom = zoom;
+    }
     int n = planes(p, 0);
     for (int i = 0; i < n; i++) {
       if (p[i].middle || !p[i].kind || (p[i].hidden && aside_never)) continue;      /* a hidden one painted over would show the car's own map at every change */
@@ -372,7 +379,7 @@ static DWORD show_thread(void *unused)
         if (before[i] != 1u + (u32)p[i].shown) { before[i] = 1u + (u32)p[i].shown; changed++; }      /* unseen now */
         if (shown == number && !again && !(p[i].hidden && aside.shows < 20)) continue;
         u32 s = GetTickCount();
-        if (!make_ready(&p[i], y, uv, rgb, w, h)) continue;
+        if (!make_ready(&p[i], y, uv, rgb, w, h, last_zoom)) continue;
         aside_show(&p[i]);
         shown = number; drawn++; cost = GetTickCount() - s; spent += cost;
         continue;
@@ -386,10 +393,10 @@ static DWORD show_thread(void *unused)
       if (flipped) { before[i] = now; changed++; }
       if (!flipped && buffer[b].stamp == number) continue;
       u32 s = GetTickCount();
-      if (ready_plane != i || ready_number != number) {
-        ready_plane = -1;
-        if (!make_ready(&p[i], y, uv, rgb, w, h)) continue;
+      if (ready_plane != i || ready_number != number || ready_w != p[i].w || ready_h != p[i].h) {
+        if (!make_ready(&p[i], y, uv, rgb, w, h, last_zoom)) continue;
         ready_plane = i; ready_number = number;
+        ready_w = p[i].w; ready_h = p[i].h;
       }
       int other = c >= 0 && p[i].shown;                /* the one on show first */
       go_over(&p[i], buffer[other ? c : b].va);

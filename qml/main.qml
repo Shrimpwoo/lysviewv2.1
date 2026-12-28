@@ -30,6 +30,7 @@ Item {
     property int map: 0                           // the iPhone's map behind the wheel: 0 off, 1 waits for the iPhone, 2 it has to be connected again, 3 it is asked, 4 it sends none, 5 there; below 0: why not (MAP_ in view/unit.h)
     property int chip: 0                          // 1: the car's video chip decodes that map, as it does CarPlay's own picture; 0: the processor does
     property int kind: 0                          // what it shows, see kinds
+    property int mapZoom: 0                       // command 46, map only. Original, 4/3 or 3/2
     property var kinds: ["Map and next turn", "Map only", "Next turn only"]
     property int android: 0                       // Android Auto's program: 0 off, 1 on, 2 it ends, -1 it has ended by itself; the others: Android.qml
     property int androidStage: 0                  // 6: Android Auto runs on the phone
@@ -400,6 +401,14 @@ Item {
                 }
                 Choice { objectName: "part"; name: "It shows"; options: ["Map and turn", "Map", "Next turn"]; current: plane.kind; enabled: plane.map > 0; onPicked: if (which !== current) plane.command(7, which + 1) }
                 Choice {
+                    objectName: "mapZoom"
+                    name: "Map zoom"; options: ["Original", "1.33x", "1.5x"]
+                    enabled: plane.map > 0 && plane.kind === 1
+                    detail: enabled ? "Crops sides and bottom in all map apps" : "Select Map above to adjust"
+                    current: plane.mapZoom
+                    onPicked: if (which !== current) plane.command(46, which)
+                }
+                Choice {
                     objectName: "chip"
                     name: "Decoded by"; options: ["Processor", "Video chip"]; current: plane.chip
                     detail: "Used from the next connection on"
@@ -414,9 +423,9 @@ Item {
             Text {
                 objectName: "wheelNote"
                 x: 40; width: parent.width - 80; visible: plane.full && plane.page === "wheel"
-                y: 654
-                color: theme.text2; font.pixelSize: 24; wrapMode: Text.WordWrap
-                text: "Work in progress. It may stutter, freeze or stop CarPlay. If it does, turn it off. Show the car's own map behind the wheel first: this takes its place."
+                y: 774
+                color: theme.text2; font.pixelSize: 20; wrapMode: Text.WordWrap
+                text: "Show the car's own map behind the wheel first. Turn this feature off if CarPlay stutters, freezes or stops."
             }
             Weather { objectName: "weatherPage"; anchors.fill: parent; visible: plane.full && plane.page === "weather"; onPlaceAsked: { plane.townFor = "weather"; plane.page = "town" } }
             Fuel { objectName: "fuelPage"; anchors.fill: parent; visible: plane.full && plane.page === "fuel"; onPlaceAsked: { plane.townFor = "fuel"; plane.page = "town" } }
