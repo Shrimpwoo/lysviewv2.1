@@ -13,7 +13,7 @@ static int requests(void)
       int forward = view == VIEW_AHEAD || view == VIEW_MORE;
       if (kind == KIND_ALL && forward) {
         CHECK(size.height == 704 && size.high_mm == 127 && size.fps == 16);
-        CHECK(size.safe_y == 96 && size.safe_h == 512);
+        CHECK(size.safe_y == 208 && size.safe_h == 312);
       } else if (kind == KIND_MAP && forward) {
         CHECK(size.height == 576 && size.high_mm == 104 && size.fps == 20);
         CHECK(size.safe_y == 16 && size.safe_h == 544);
@@ -25,7 +25,7 @@ static int requests(void)
         CHECK(size.safe_y == 16 && size.safe_h == 352);
       }
       CHECK(size.height * size.fps <= 384 * 30);
-      CHECK(2 * size.safe_y + size.safe_h == size.height);
+      if (size.height != MAP_GUIDANCE) CHECK(2 * size.safe_y + size.safe_h == size.height);
     }
   }
   return 0;
@@ -50,22 +50,29 @@ static int window(int kind, int rows, int view, int full, int expected)
   for (int i = 0; i < MAP_W * h; i++) CHECK(y[i] == pixels[first * MAP_W + i]);
   for (int i = 0; i < MAP_W * h / 2; i++) CHECK(uv[i] == base_uv[first / 2 * MAP_W + i]);
 
-  if (rows == 704) {
-    /* The card begins at the top of the advertised safe area. Check that
-     * it fits even during a switch back to Original on the same stream. */
-    CHECK(96 - first >= 16 && 196 - first < h);
-    for (int j = 96; j < 196; j++)
-      CHECK(y + (j - first) * MAP_W + 96 == pixels + j * MAP_W + 96);
-    /* 2.1.3 placed the safe centre at 200 or 204 and always started at
-     * zero. A marker at the new safe centre must move with each window. */
-    int marker = 352 - first;
+  if (rows == MAP_GUIDANCE || rows == MAP_TALL) {
+    /* A 704-row input retained while the view changes. In 2.1.4 the three
+     * positions were 384, 400 and 432 on a 384-row screen. The phone's
+     * marker position is an estimate, so include a range around it. */
+    int source = rows == MAP_GUIDANCE ? 464 : 416;
+    int marker = source - first;
+    if (view == VIEW_ORIGINAL) CHECK(4 * marker < 3 * h);
     if (view == VIEW_AHEAD) CHECK(4 * marker == 3 * h);
     if (view == VIEW_MORE) CHECK(4 * marker > 3 * h);
-    CHECK(marker + 24 < h && y + marker * MAP_W + 320 == pixels + 352 * MAP_W + 320);
-  }
-  if (rows == 576) {
-    if (view == VIEW_ORIGINAL) CHECK(288 - first == h / 2);
-    else CHECK(first <= 64 && y + (64 - first) * MAP_W == pixels + 64 * MAP_W);
+    CHECK(y + marker * MAP_W + 320 == pixels + source * MAP_W + 320);
+    for (int centre = source - 24; centre <= source + 24; centre++) {
+      CHECK(centre - first - 28 >= 0 && centre - first + 28 < h);
+    }
+    CHECK(rows / 2 - first >= 28 && rows / 2 - first + 28 < h);
+    if (rows == MAP_GUIDANCE) {
+      /* Include the entire advertised card region even during a switch
+       * back to Original before the phone starts its shorter stream. */
+      map_size request = map_request(KIND_ALL, VIEW_AHEAD, full);
+      int end = request.safe_y + request.safe_h;
+      CHECK(request.safe_y - first >= 16 && first + h - end >= 16);
+      for (int j = request.safe_y; j < end; j++)
+        CHECK(y + (j - first) * MAP_W + 96 == pixels + j * MAP_W + 96);
+    }
   }
   return 0;
 }
@@ -81,8 +88,8 @@ int main(void)
     {384, {1,0x8c,0x80}, {{-1,-1,-1},{-1,-1,-1}}, {{-1,-1,-1},{-1,-1,-1}}},
     {448, {1,0xcc,0x80}, {{32,0,0},{4,0,0}},       {{32,0,0},{4,0,0}}},
     {480, {1,0xec,0x80}, {{0,0,0},{0,0,0}},         {{-1,-1,-1},{-1,-1,-1}}},
-    {576, {0,0x93,0x20}, {{-1,-1,-1},{-1,-1,-1}}, {{96,32,0},{68,32,0}}},
-    {704, {0,0xb3,0x20}, {{80,64,32},{80,22,0}},   {{-1,-1,-1},{-1,-1,-1}}}
+    {576, {0,0x93,0x20}, {{-1,-1,-1},{-1,-1,-1}}, {{160,128,100},{136,86,64}}},
+    {704, {0,0xb3,0x20}, {{192,176,152},{168,134,112}},   {{-1,-1,-1},{-1,-1,-1}}}
   };
   for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++) {
     const u8 *b = cases[i].suffix;

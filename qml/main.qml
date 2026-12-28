@@ -418,7 +418,7 @@ Item {
                         if (rows === target && plane.mapShownRows > 0) return "640 x " + rows + " · showing " + plane.mapShownRows + " rows"
                         if (rows === target) return "640 x " + rows + " · waiting for video"
                         if (rows !== 0 && rows !== 384 && rows !== 448 && rows !== 480 && rows !== 576 && rows !== 704) return "Other size · Original view"
-                        if (plane.kind === 1 && rows === 576 && plane.mapView === 0) return "Centred · " + target + " rows after restart"
+                        if ((rows === 576 || rows === 704) && plane.mapView === 0) return "Original · " + target + " rows after restart"
                         if (plane.mapRequestedRows === target) {
                             if (!rows) return "Waiting for " + target + " rows"
                             if (rows === 384) return "Only 384 rows · Original view"

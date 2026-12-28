@@ -6,7 +6,7 @@
 enum { KIND_ALL, KIND_MAP, KIND_TURNS, KINDS };
 enum { MAP_W = 640, MAP_H = 384, MAP_FULL_H = 440, MAP_PADDED = 448,
        MAP_OLD_CARD = 480, MAP_TALL = 576, MAP_GUIDANCE = 704 };
-enum { MAP_GUIDANCE_Y = 96, MAP_MARGIN = 16 };
+enum { MAP_GUIDANCE_Y = 208, MAP_GUIDANCE_H = 312 };
 enum { VIEW_ORIGINAL, VIEW_AHEAD, VIEW_MORE, MAP_VIEWS };
 typedef struct { int height, high_mm, fps, safe_y, safe_h; } map_size;
 
@@ -23,9 +23,9 @@ static inline map_size map_request(int kind, int view, int full)
   const map_size normal = { MAP_H, 69, 30, 16, 352 };
   const map_size padded = { MAP_PADDED, 81, 25, 48, 352 };
   const map_size map = { MAP_TALL, 104, 20, 16, 544 };
-  /* Align the safe-area and canvas centres. 2.1.3 put the former at row
-   * 200/204 and used a fixed crop, so the phone could keep centring there. */
-  const map_size guidance = { MAP_GUIDANCE, 127, 16, MAP_GUIDANCE_Y, MAP_GUIDANCE - 2 * MAP_GUIDANCE_Y };
+  /* The top-aligned card must clear the deepest crop on a live switch
+   * to Original. The advertised region fits every 704-row window. */
+  const map_size guidance = { MAP_GUIDANCE, 127, 16, MAP_GUIDANCE_Y, MAP_GUIDANCE_H };
   if (!map_has_view(kind)) return normal;
   if (view == VIEW_ORIGINAL) return full ? padded : normal;
   if (view != VIEW_AHEAD && view != VIEW_MORE) return normal;
@@ -56,15 +56,21 @@ static inline int map_output_rows(int kind, int rows, int full)
 static inline int map_first_row(int rows, int visible, int view)
 {
   if (rows == MAP_GUIDANCE) {
-    /* Ahead puts the centre at 288/384 or 330/440. More ahead shows
-     * additional rows above it. Reserve the top-aligned card's margin
-     * even while waiting for the Original display size to take effect. */
-    if (view == VIEW_AHEAD) return rows / 2 - visible * 3 / 4;
-    if (view == VIEW_MORE) return visible == MAP_FULL_H ? 0 : 32;
-    return MAP_GUIDANCE_Y - MAP_MARGIN;
+    /* With 2.1.4 the observed marker was near source row 464, not 352.
+     * Use more of the bottom of the same picture. Ahead leaves 288/384
+     * or 330/440 above the marker. Original also needs a safe interim
+     * window until Sensus replaces the tall stream. */
+    if (visible == MAP_FULL_H)
+      return view == VIEW_MORE ? 112 : view == VIEW_AHEAD ? 134 : 168;
+    return view == VIEW_MORE ? 152 : view == VIEW_AHEAD ? 176 : 192;
   }
-  if (rows == MAP_TALL)
-    return view == VIEW_MORE ? 0 : view == VIEW_AHEAD ? 32 : (rows - visible) / 2;
+  if (rows == MAP_TALL) {
+    /* A lower anchor in the map-only stream can clip at the 2.1.4
+     * offsets (32/0). Leave room for the whole marker at both heights. */
+    if (visible == MAP_FULL_H)
+      return view == VIEW_MORE ? 64 : view == VIEW_AHEAD ? 86 : 136;
+    return view == VIEW_MORE ? 100 : view == VIEW_AHEAD ? 128 : 160;
+  }
   /* Original requests the next whole 16-row block for a 440-row window.
    * A 2.1.3 card stream can still be present until a full restart. */
   if (rows == MAP_PADDED && view == VIEW_ORIGINAL) return (rows - visible) / 2;

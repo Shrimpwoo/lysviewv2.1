@@ -1,27 +1,25 @@
-# Lysview 2.1.4 · 계기판 지도 높이와 전방 보기
+# Lysview 2.1.5 · 계기판 지도 마커 잘림 보정
 
-## Map and turn에서 전방 도로 더 보기
+## Map and turn에서 마커가 아래로 잘릴 때
 
-1. 주차한 상태에서 계기판에 차량의 지도를 띄운 뒤 **Wheel map** 또는 **Settings → Wheel**에서 **iPhone's map**을 켭니다.
-2. **It shows → Map and turn**과 **Map view → Ahead**를 선택합니다. 아래쪽 56줄도 지도로 채우려면 **Full height**를 켭니다. 기본값은 꺼짐입니다.
-3. **Restart Sensus for 704 rows**가 뜨면 설정을 유지한 채 아이폰을 분리하고 Sensus가 완전히 다시 시작된 뒤 연결합니다. 앱을 다시 열거나 케이블만 다시 꽂으면 2.1.3에서 쓰던 영상 크기가 남을 수 있습니다.
-4. **640 x 704 · showing 440 rows**가 표시되면 새 전방 보기와 하단 확장이 모두 적용된 상태입니다. **Full height**를 끄면 마지막 숫자가 **384**로 바뀝니다. 경로 안내를 시작해 방향 안내 카드와 현위치 표시가 잘리지 않는지 확인하세요.
+1. 주차한 상태에서 계기판에 차량 지도를 띄운 뒤 **Wheel map** 또는 **Settings → Wheel**에서 **iPhone's map**을 켭니다.
+2. **It shows → Map and turn**, **Map view → Ahead**, **Full height → 끔**으로 설정합니다.
+3. 2.1.4에서 업데이트했다면 새 방향 안내 영역을 적용하기 위해 아이폰을 분리하고 Sensus가 완전히 다시 시작된 뒤 연결합니다. 앱만 다시 열면 이전 설정이 남을 수 있습니다.
+4. **640 x 704 · showing 384 rows**를 확인합니다. 방향 안내를 시작한 뒤 카드 상단과 마커 아래쪽이 모두 보이는지 확인하세요.
 
-2.1.3에서는 **Map and turn → Ahead**에서 아이폰에 지정한 지도 중심이 위에서 200픽셀로, 기본 화면 중앙인 192픽셀과 가까웠습니다. 2.1.4는 가로 640픽셀과 원본 배율을 유지하면서 더 긴 영상을 받아 전방이 더 많이 보이는 구간을 표시합니다. 아이폰이 영상 중앙에 마커를 그리면 **Ahead**에서 마커 중심이 위에서 75% 지점에 옵니다. 실제 위치와 지도 배율은 아이폰 지도 앱과 경로 안내 상태에 따라 달라질 수 있습니다.
+이전 버전은 아이폰이 704줄 영상의 중앙에 마커를 그린다고 가정했습니다. 실차에서 관찰한 위치는 원본의 약 464행으로 추정됩니다. 새 버전은 같은 배율로 영상 아래쪽을 더 포함합니다. 다음은 704줄을 계속 수신하면서 **Full height**를 끄고 설정을 전환할 때의 예시입니다.
 
-| It shows | Map view | 계기판 영상 요청 | 건너뛰는 상단 줄 수 (Full height 끔 / 켬) |
-|---|---|---|---|
-| Map and turn | Ahead | 640 × 704, 16fps | 64 / 22 |
-| Map and turn | More ahead | 640 × 704, 16fps | 32 / 0 |
-| Map | Ahead | 640 × 576, 20fps | 32 / 32 |
-| Map | More ahead | 640 × 576, 20fps | 0 / 0 |
-| 두 지도 모드 | Original | 끔 640 × 384, 30fps / 켬 640 × 448, 25fps | 0 / 4 |
-| Next turn | 기본 | 640 × 384, 30fps | 0 / 확장 불가 |
+| Map view | 2.1.4 표시 시작 행 | 2.1.5 표시 시작 행 | 2.1.5 마커 중심 예상 |
+|---|---:|---:|---:|
+| Original로 전환 직후 | 80 | 192 | 272 / 384 (70.8%) |
+| Ahead | 64 | 176 | 288 / 384 (75.0%) |
+| More ahead | 32 | 152 | 312 / 384 (81.3%) |
 
-- **Full height**는 640 × 480 계기판 지도 영역에서 위쪽 40줄을 그대로 두고 지도 높이를 384줄에서 440줄로 늘립니다. 차량이 하단을 가리거나 **위치 ---**를 별도로 표시하면 글자가 남을 수 있습니다. 실차에서는 아직 검증하지 않았습니다.
-- 위 표의 전방 보기 영상이 들어오면 **Ahead ↔ More ahead**와 **Full height** 전환은 같은 영상에 바로 적용됩니다. 요청 높이가 달라지면 화면의 재시작 안내를 따르세요.
-- **Only 384 rows · Original view**는 아이폰에서 기본 크기 영상만 받았다는 뜻입니다. 이때는 원본 384줄을 표시합니다. 마커나 카드가 잘리면 **Original**로 되돌리고 **Full height**를 끈 뒤 재시작 안내를 따르세요.
-- 두 지도 모드와 아이폰 지도 앱들은 설정을 공유합니다. **Next turn**에서는 두 설정을 사용할 수 없습니다. 중앙 CarPlay 화면과 Android Auto의 표시 방식은 그대로입니다.
+- 실제 마커와 방향 안내 카드의 위치는 아이폰과 지도 앱에 따라 달라집니다. 표의 수치는 모의 영상 기준이며 2.1.5는 실차 검증 전입니다.
+- **Original**로 전환한 뒤 Sensus가 다시 시작되면 기본 384줄 영상을 요청합니다. **Full height**를 켠 경우에는 448줄에서 중앙 440줄을 표시합니다.
+- **Full height**의 동작과 순정 하단 표시 처리는 2.1.4와 같습니다. 켜면 지도 높이가 384줄에서 440줄로 늘어납니다. 기종과 차량 설정에 따라 하단이 가려질 수 있습니다.
+- **Map**의 576줄 전방 영상도 하단 여유를 늘렸습니다. 아이폰이 기본 영상만 보내면 **Only 384 rows · Original view**가 표시됩니다. 마커나 안내 카드가 잘리면 **Original**과 **Full height 끔**을 선택하고 재시작 안내를 따르세요.
+- 지도 설정은 아이폰의 내비게이션 앱들이 공유합니다. **Next turn**, 중앙 CarPlay 화면과 Android Auto는 그대로입니다.
 
 ## CarPlay FPS
 
@@ -37,19 +35,17 @@ CarPlay 영상 우측 상단에 약 1초마다 새 프레임 수를 표시합니
 
 1. **Repositories → Add repository**에서 `Shrimpwoo/lysviewv2.1`을 추가하고 **Refresh**를 누릅니다. Discover 목록에는 표시되지 않습니다.
 2. **Apps**에서 대시보드와 Android Auto가 필요하면 **Lysview**, CarPlay만 쓰려면 **Lysview CarPlay**를 선택합니다.
-3. 처음이라면 **Install**을 누릅니다. 이 저장소의 이전 Lysview를 쓰고 있다면 **Installed → Lysview → Update**를 누릅니다. 계기판 지도 하단 확장과 수정된 전방 보기는 **Lysview 2.1.4**에서 지원하며, 전용 앱 **Lysview CarPlay**는 **2.1.0**을 유지합니다. 원본을 Homebrew로 이미 설치했다면 앱의 **From …** 버튼에서 **Shrimpwoo/lysviewv2.1**을 선택하고 출처 변경을 확인합니다.
+3. 처음이라면 **Install**을 누릅니다. 이 저장소의 이전 Lysview를 쓰고 있다면 **Installed → Lysview → Update**를 누릅니다. 계기판 지도 마커 보정은 **Lysview 2.1.5**에서 지원하며, 전용 앱 **Lysview CarPlay**는 **2.1.0**을 유지합니다. 원본을 Homebrew로 이미 설치했다면 앱의 **From …** 버튼에서 **Shrimpwoo/lysviewv2.1**을 선택하고 출처 변경을 확인합니다.
    USB로 설치한 앱은 Homebrew에서 덮어쓸 수 없습니다. QwenPlay는 Lysview와 앱 ID가 같으므로 교체하지 마세요.
 4. 앱을 열고 아이폰을 연결합니다. 대시보드에서는 **CarPlay**를 누릅니다. 처음에 영상이 작게 나오면 아이폰을 분리했다가 다시 연결하세요.
 
-**이전 버전 복원**은 **Installed → 앱 선택 → Versions**에서 가능합니다. Lysview 2.1.3, 2.1.2, 2.1.1과 2.1.0, 원본 Lysview 2.0.2와 Lysview CarPlay 1.0.0을 그대로 포함했습니다.
+**이전 버전 복원**은 **Installed → 앱 선택 → Versions**에서 가능합니다. Lysview 2.1.4, 2.1.3, 2.1.2, 2.1.1과 2.1.0, 원본 Lysview 2.0.2와 Lysview CarPlay 1.0.0을 그대로 포함했습니다.
 
-## What changed in 2.1.4
+## What changed in 2.1.5
 
-**Wheel map → It shows → Map and turn → Map view → Ahead** now requests a 640 × 704 picture at 16 fps for the instrument cluster. In 2.1.3 the safe area was centred only eight rows below the middle of the visible picture. With the new input, a marker at the centre of the video appears at 75% of the visible height. **More ahead** reveals more of the top of the same picture. **Map** retains the 576-row forward views.
+The new 1:1 viewport leaves more space below the position marker in **Map and turn** and **Map**. It also adjusts **Original** while the previous tall stream is still active. On a 704-row input, **Ahead** now starts at row 176 with **Full height** off. A marker near source row 464 appears at 288 of 384 rows. The phone controls its actual position.
 
-**Full height** is off by default. Both map modes can use the bottom 56 rows of the existing map layer, showing 440 rows at 1:1. Vehicle text may remain visible. The phone controls marker and card placement. Test on a parked vehicle. If anything is cut off, choose **Original** and turn **Full height** off.
-
-When prompted, leave the selection enabled, disconnect the phone and let Sensus restart fully before reconnecting. Check for **640 x 704 · showing 440 rows** with **Map and turn**, **Ahead** and **Full height** selected. If the phone sends only 384 rows, the original picture stays in use. **Next turn** and the main CarPlay picture are unchanged.
+After upgrading, select **Map and turn → Ahead**, leave **Full height** off, disconnect the phone and let Sensus restart fully before reconnecting. This refreshes the requested area for the turn card. Check for **640 x 704 · showing 384 rows**. The lower display area and the main CarPlay picture are unchanged. The new framing has been tested on a PC and still needs checking in a vehicle.
 
 ## What changed in 2.1.0
 
@@ -132,7 +128,7 @@ pip install ziglang pillow certifi
 python build.py usb AA
 ```
 
-This makes one file, `build/usb/Lysview_v2.1.4.vbf`.
+This makes one file, `build/usb/Lysview_v2.1.5.vbf`.
 
 `AA` are the version letters: two capital letters. The car skips a file whose letters it already has, so **use higher ones for
 every new file** (`AB`, `AC`, ... `BA`). Other community apps installed from USB can use the same part number (31667039), so also

@@ -136,6 +136,12 @@ class WheelMap(unittest.TestCase):
         tap(full, (47, 1))
         detail("640 x 704 · showing 440 rows", mapFull=1, mapShownRows=440)
 
+        # Switching back to Original keeps the live map until restart.
+        for kind, rows in ((0, 704), (1, 576)):
+            detail("Original · 448 rows after restart", kind=kind, mapView=0, mapFull=1,
+                   mapRows=rows, mapRequestedRows=rows, mapShownRows=440, mapTargetRows=448)
+            detail("Original · 384 rows after restart", mapFull=0, mapTargetRows=384, mapShownRows=384)
+
         def disabled():
             self.assertFalse(map_view.isEnabled())
             self.assertFalse(full.isEnabled())
