@@ -31,6 +31,8 @@ Item {
     property int chip: 0                          // 1: the car's video chip decodes that map, as it does CarPlay's own picture; 0: the processor does
     property int kind: 0                          // what it shows, see kinds
     property int mapView: 0                       // command 46, Original / Ahead / More ahead
+    property int mapFull: 0                       // command 47, include the lower 56 rows
+    property int mapShownRows: 0                  // window height available from the incoming stream
     property int mapRows: 0                       // actual height reported by the iPhone stream
     property int mapRequestedRows: 0              // initial request, zero when unknown
     property int mapTargetRows: 384               // selected layout on the next Sensus start
@@ -395,16 +397,16 @@ Item {
                 y: 190
                 visible: plane.full && plane.page === "wheel"
                 Toggle {
-                    objectName: "map"
+                    objectName: "map"; compact: true
                     name: "iPhone's map"; on: plane.map > 0; onTapped: plane.command(7, on ? 0 : plane.kind + 1)
                     reached: plane.map === 5
                     detail: plane.map === 5 ? (plane.display === -1 ? "No other screen was found." : "On")
                           : ["Off", "On. Connect the iPhone.", "Unplug the iPhone and connect it again.", "Asking the iPhone for its map.", "The iPhone sends no map.", "On", "Restart Sensus for this layout."][plane.map]
                           || ["The iPhone did not connect with it.", "The car's CarPlay program is out of reach.", "This car has another CarPlay program.", "The car has no second video decoder free."][-1 - plane.map]
                 }
-                Choice { objectName: "part"; name: "It shows"; options: ["Map and turn", "Map", "Next turn"]; current: plane.kind; enabled: plane.map > 0; onPicked: if (which !== current) plane.command(7, which + 1) }
+                Choice { objectName: "part"; compact: true; name: "It shows"; options: ["Map and turn", "Map", "Next turn"]; current: plane.kind; enabled: plane.map > 0; onPicked: if (which !== current) plane.command(7, which + 1) }
                 Choice {
-                    objectName: "mapView"
+                    objectName: "mapView"; compact: true
                     name: "Map view"; options: ["Original", "Ahead", "More ahead"]
                     enabled: plane.map > 0 && (plane.kind === 0 || plane.kind === 1)
                     detail: {
@@ -413,9 +415,10 @@ Item {
                         if (plane.map <= 0) return "Turn on iPhone's map first"
                         if (plane.map === 6) return restart
                         if (plane.kind === 2) return rows > 384 || plane.mapRequestedRows > 384 ? restart : "Select a map above to adjust"
-                        if (rows === target) return "640 x " + rows + " at original scale"
-                        if (rows !== 0 && rows !== 384 && rows !== 448 && rows !== 480 && rows !== 576) return "Other size · Original view"
-                        if (plane.kind === 1 && rows === 576 && target === 384) return "Centred · 384 rows after restart"
+                        if (rows === target && plane.mapShownRows > 0) return "640 x " + rows + " · showing " + plane.mapShownRows + " rows"
+                        if (rows === target) return "640 x " + rows + " · waiting for video"
+                        if (rows !== 0 && rows !== 384 && rows !== 448 && rows !== 480 && rows !== 576 && rows !== 704) return "Other size · Original view"
+                        if (plane.kind === 1 && rows === 576 && plane.mapView === 0) return "Centred · " + target + " rows after restart"
                         if (plane.mapRequestedRows === target) {
                             if (!rows) return "Waiting for " + target + " rows"
                             if (rows === 384) return "Only 384 rows · Original view"
@@ -427,14 +430,25 @@ Item {
                     current: plane.mapView
                     onPicked: if (which !== current) plane.command(46, which)
                 }
+                Toggle {
+                    objectName: "mapFull"; compact: true; name: "Full height"
+                    enabled: plane.map > 0 && (plane.kind === 0 || plane.kind === 1)
+                    opacity: enabled ? 1 : .5
+                    on: enabled && plane.mapFull !== 0
+                    onTapped: plane.command(47, on ? 0 : 1)
+                    detail: !enabled ? "Available with a map"
+                          : !on ? "Extend the map down by 56 pixels"
+                          : plane.mapShownRows === 440 ? "440 rows · Car text may stay visible"
+                          : "Needs a taller map from the iPhone"
+                }
                 Choice {
-                    objectName: "chip"
+                    objectName: "chip"; compact: true
                     name: "Decoded by"; options: ["Processor", "Video chip"]; current: plane.chip
                     detail: "Used from the next connection on"
                     onPicked: if (which !== current) plane.command(44, which)
                 }
                 Toggle {
-                    objectName: "gauge"
+                    objectName: "gauge"; compact: true
                     name: "Miles and mpg"; last: true; on: plane.gauge > 0; reached: plane.display === 3; onTapped: plane.command(21, on ? 0 : 1)
                     detail: !plane.gauge ? "While there is no iPhone map" : plane.display === 3 ? "On, with warnings" : plane.androidMap && plane.androidPicture ? "On. Android Auto's map has the place now." : plane.display === -1 ? "No other screen was found." : plane.map === 5 ? "On. The map has the place now." : "On. Waiting for the car's numbers."
                 }
@@ -442,7 +456,7 @@ Item {
             Text {
                 objectName: "wheelNote"
                 x: 40; width: parent.width - 80; visible: plane.full && plane.page === "wheel"
-                y: 774
+                y: 776
                 color: theme.text2; font.pixelSize: 20; wrapMode: Text.WordWrap
                 text: "Show the car's own map behind the wheel first. Turn this feature off if CarPlay stutters, freezes or stops."
             }

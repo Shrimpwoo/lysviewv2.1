@@ -518,7 +518,12 @@ void look_set(int look) { for (int i = 0; i < 2; i++) if (look == i + 1) leave_m
 int has_mark(const wchar_t *name) { return there(name); }
 void keep_mark(const wchar_t *name, int on) { if (on) leave_mark(name); else DeleteFileW(kept(name)); }
 #ifndef CARPLAY_ONLY
-volatile int map_view;
+volatile int map_view, map_full;
+void map_full_set(int full)
+{
+  keep_mark(L"map-full-height", full != 0);
+  map_full = full != 0;
+}
 static const wchar_t *const VIEW_MARK[MAP_VIEWS] = { 0, L"map-ahead", L"map-more-ahead" };
 void map_view_set(int view)
 {
@@ -539,6 +544,7 @@ static void choices_remembered(void)
 #ifndef CARPLAY_ONLY
   /* Old zoom preferences never opt a user into a different phone stream. */
   map_view = there(VIEW_MARK[VIEW_AHEAD]) ? VIEW_AHEAD : there(VIEW_MARK[VIEW_MORE]) ? VIEW_MORE : VIEW_ORIGINAL;
+  map_full = there(L"map-full-height");
 #endif
   if (there(L"soft-try")) { LOGE("[map] the last start ended while the processor's decoder began: the unit's own is used"); DeleteFileW(kept(L"soft-try")); map_chip = 1; leave_mark(L"chip-map"); }
   for (int i = 1; i < ACCENTS; i++) if (there(ACCENT[i])) accent_state = i;

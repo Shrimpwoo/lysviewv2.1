@@ -1,10 +1,12 @@
-/* The phone renders roads, the marker and any directions together. All
- * viewports keep the original 640 columns and 384 unscaled rows. */
+/* The phone renders roads, the marker and any directions together. Keep all
+ * 640 columns. Full height uses the last 56 rows of the existing map plane. */
 #pragma once
 #include "util.h"
 
 enum { KIND_ALL, KIND_MAP, KIND_TURNS, KINDS };
-enum { MAP_W = 640, MAP_H = 384, MAP_CARD_AHEAD = 448, MAP_CARD_MORE = 480, MAP_TALL = 576 };
+enum { MAP_W = 640, MAP_H = 384, MAP_FULL_H = 440, MAP_PADDED = 448,
+       MAP_OLD_CARD = 480, MAP_TALL = 576, MAP_GUIDANCE = 704 };
+enum { MAP_GUIDANCE_Y = 96, MAP_MARGIN = 16 };
 enum { VIEW_ORIGINAL, VIEW_AHEAD, VIEW_MORE, MAP_VIEWS };
 typedef struct { int height, high_mm, fps, safe_y, safe_h; } map_size;
 
@@ -13,24 +15,26 @@ static inline int map_has_view(int kind)
   return kind == KIND_MAP || kind == KIND_ALL;
 }
 
-static inline map_size map_request(int kind, int view)
+static inline map_size map_request(int kind, int view, int full)
 {
-  /* Retain the 115 mm width and pixel pitch, with at most 384 * 30 rows/s.
-   * Combined layouts use the first 384 rows. Keep the entire safe rectangle
-   * above row 368, with at least 328 rows for a top-aligned turn card.
-   * Vary the canvas itself so we never have to cut into the top of a card. */
+  /* Width stays 115 mm. Keep the same nominal pixel density and limit the
+   * decoded rows per second to the original 384 * 30. Both forward views
+   * use one stream per layout, so changing the window is a local redraw. */
   const map_size normal = { MAP_H, 69, 30, 16, 352 };
+  const map_size padded = { MAP_PADDED, 81, 25, 48, 352 };
   const map_size map = { MAP_TALL, 104, 20, 16, 544 };
-  const map_size ahead = { MAP_CARD_AHEAD, 81, 25, 32, 336 };
-  const map_size more = { MAP_CARD_MORE, 86, 24, 40, 328 };
-  if (!map_has_view(kind) || (view != VIEW_AHEAD && view != VIEW_MORE)) return normal;
-  if (kind == KIND_MAP) return map;
-  return view == VIEW_AHEAD ? ahead : more;
+  /* Align the safe-area and canvas centres. 2.1.3 put the former at row
+   * 200/204 and used a fixed crop, so the phone could keep centring there. */
+  const map_size guidance = { MAP_GUIDANCE, 127, 16, MAP_GUIDANCE_Y, MAP_GUIDANCE - 2 * MAP_GUIDANCE_Y };
+  if (!map_has_view(kind)) return normal;
+  if (view == VIEW_ORIGINAL) return full ? padded : normal;
+  if (view != VIEW_AHEAD && view != VIEW_MORE) return normal;
+  return kind == KIND_MAP ? map : guidance;
 }
 
 static inline int map_extended(int rows)
 {
-  return rows == MAP_TALL || rows == MAP_CARD_AHEAD || rows == MAP_CARD_MORE;
+  return rows == MAP_TALL || rows == MAP_GUIDANCE || rows == MAP_PADDED || rows == MAP_OLD_CARD;
 }
 
 /* The old canvas can persist until Sensus recreates the display. Do not
@@ -38,21 +42,47 @@ static inline int map_extended(int rows)
 static inline int map_layout_matches(int kind, int rows)
 {
   if (rows == MAP_TALL) return kind == KIND_MAP;
-  if (rows == MAP_CARD_AHEAD || rows == MAP_CARD_MORE) return kind == KIND_ALL;
+  if (rows == MAP_GUIDANCE || rows == MAP_OLD_CARD) return kind == KIND_ALL;
+  if (rows == MAP_PADDED) return map_has_view(kind);
   return rows == MAP_H;
+}
+
+static inline int map_output_rows(int kind, int rows, int full)
+{
+  if (!map_layout_matches(kind, rows)) return 0;
+  return full && map_has_view(kind) && rows >= MAP_FULL_H ? MAP_FULL_H : MAP_H;
+}
+
+static inline int map_first_row(int rows, int visible, int view)
+{
+  if (rows == MAP_GUIDANCE) {
+    /* Ahead puts the centre at 288/384 or 330/440. More ahead shows
+     * additional rows above it. Reserve the top-aligned card's margin
+     * even while waiting for the Original display size to take effect. */
+    if (view == VIEW_AHEAD) return rows / 2 - visible * 3 / 4;
+    if (view == VIEW_MORE) return visible == MAP_FULL_H ? 0 : 32;
+    return MAP_GUIDANCE_Y - MAP_MARGIN;
+  }
+  if (rows == MAP_TALL)
+    return view == VIEW_MORE ? 0 : view == VIEW_AHEAD ? 32 : (rows - visible) / 2;
+  /* Original requests the next whole 16-row block for a 440-row window.
+   * A 2.1.3 card stream can still be present until a full restart. */
+  if (rows == MAP_PADDED && view == VIEW_ORIGINAL) return (rows - visible) / 2;
+  return 0;
 }
 
 /* The input is packed NV12. Changing the origin by an even row count keeps
  * the Y and UV planes aligned. Never infer extra rows from a requested size.
  * Return -1 for a layout that must stay untouched. */
-static inline int map_window(const u8 **y, const u8 **uv, int w, int *h, int kind, int view)
+static inline int map_window(const u8 **y, const u8 **uv, int w, int *h, int kind, int view, int full)
 {
-  if (!*y || !*uv || w != MAP_W || !map_extended(*h) || !map_layout_matches(kind, *h)) return -1;
-  int top = 0;
-  if (kind == KIND_MAP)
-    top = view == VIEW_MORE ? 0 : view == VIEW_AHEAD ? 32 : (MAP_TALL - MAP_H) / 2;
+  if (!*y || !*uv || w != MAP_W || !map_extended(*h)) return -1;
+  int visible = map_output_rows(kind, *h, full);
+  if (!visible) return -1;
+  int top = map_first_row(*h, visible, view);
+  if (top < 0 || (top & 1) || top + visible > *h) return -1;
   *y += top * MAP_W;
   *uv += (top / 2) * MAP_W;
-  *h = MAP_H;
+  *h = visible;
   return top;
 }

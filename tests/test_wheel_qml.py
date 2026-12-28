@@ -35,19 +35,26 @@ class WheelMap(unittest.TestCase):
             return found
 
         tell(safeX=10, safeY=56, safeWidth=748, safeHeight=856, freeY=56, greeted=True,
-             pace=0, layoutState=4, page="wheel", map=5, kind=1, mapRows=384, mapRequestedRows=384)
-        map_view = item("mapView")
+             pace=0, layoutState=4, page="wheel", map=5, kind=1,
+             mapRows=384, mapShownRows=384, mapRequestedRows=384)
+        map_view, full = item("mapView"), item("mapFull")
+        self.assertEqual(full.property("name"), "Full height")
+        self.assertEqual(plane.property("mapFull"), 0)
+        self.assertFalse(full.property("on"))
         self.assertTrue(map_view.isEnabled())
         self.assertEqual(map_view.property("current"), 0)
         box = item("box")
         previous = 0
-        for name in ("map", "part", "mapView", "chip", "gauge", "wheelNote"):
+        for name in ("tabs", "map", "part", "mapView", "mapFull", "chip", "gauge", "wheelNote"):
             row = item(name)
             self.assertTrue(row.isVisible(), name)
             bounds = row.mapRectToItem(box, row.boundingRect())
             self.assertTrue(box.boundingRect().contains(bounds), (name, bounds))
             self.assertGreaterEqual(bounds.top(), previous, name)
             previous = bounds.bottom()
+        note = item("wheelNote")
+        self.assertFalse(note.property("truncated"))
+        self.assertLessEqual(note.property("contentHeight"), note.height())
 
         # Repeater delegates are visual children outside QObject.findChild's tree.
         def descendants(parent):
@@ -79,58 +86,70 @@ class WheelMap(unittest.TestCase):
 
         def detail(expected, **values):
             tell(**values)
-            message = map_view.property("detail")
-            self.assertIn(expected, message)
-            text = next(c for c in map_view.childItems() if c.property("text") == message)
-            self.assertFalse(text.property("truncated"), message)
-            self.assertLessEqual(text.implicitWidth(), text.width(), message)
+            self.assertIn(expected, map_view.property("detail"))
+            for control in (map_view, full, item("map")):
+                message = control.property("detail")
+                if message:
+                    text = next(c for c in control.childItems() if c.property("text") == message)
+                    self.assertFalse(text.property("truncated"), message)
+                    self.assertLessEqual(text.implicitWidth(), text.width(), message)
 
-        # Echo the native shell's target independently of the current stream.
-        for kind, targets in enumerate(((384, 448, 480), (384, 576, 576))):
+        # Native echoes distinguish requested, received and visible rows.
+        targets = (((384, 704, 704), (384, 576, 576)),
+                   ((448, 704, 704), (448, 576, 576)))
+        for kind in (0, 1):
             tap(parts[kind], (7, kind + 1))
             tell(kind=kind)
             self.assertTrue(map_view.isEnabled())
+            self.assertTrue(full.isEnabled())
             self.assertTrue(parts[kind].property("chosen"))
-            for index in (1, 2, 0):
-                tap(choices[index], (46, index))
-                target = targets[index]
-                tell(mapView=index, mapTargetRows=target)
-                self.assertTrue(choices[index].property("chosen"))
-                tap(choices[index])
-                if kind == 1 and index == 0:
-                    detail("Centred")
-                elif kind == 1 and index == 2:
-                    detail("640 x 576 at original scale")  # same stream, immediate switch
-                    continue
-                else:
-                    detail("Restart Sensus for %d rows" % target)
-                if index:
-                    detail("Waiting for %d rows" % target, mapRequestedRows=target, mapRows=0)
-                    detail("Only 384", mapRows=384)
-                    detail("Other size", mapRows=-1)
-                detail("640 x %d at original scale" % target, mapRequestedRows=target, mapRows=target)
+            for enabled, shown in ((0, 384), (1, 440)):
+                if enabled:
+                    tap(full, (47, 1))
+                    detail("Restart Sensus for 448 rows", mapFull=1, mapTargetRows=448)
+                self.assertEqual(full.property("on"), bool(enabled))
+                for index in (1, 2, 0):
+                    tap(choices[index], (46, index))
+                    target = targets[enabled][kind][index]
+                    tell(mapView=index, mapTargetRows=target)
+                    self.assertTrue(choices[index].property("chosen"))
+                    tap(choices[index])
+                    if index == 1:
+                        detail("Restart Sensus for %d rows" % target)
+                        detail("Waiting for %d rows" % target, mapRequestedRows=target, mapRows=0)
+                        detail("Only 384 rows", mapRows=384, mapShownRows=384)
+                        detail("Other size", mapRows=-1)
+                    detail("640 x %d · showing %d rows" % (target, shown),
+                           mapRequestedRows=target, mapRows=target, mapShownRows=shown)
+            tap(full, (47, 0))
+            tell(mapFull=0, mapTargetRows=384, mapRequestedRows=384, mapRows=384, mapShownRows=384)
+            self.assertFalse(full.property("on"))
 
-        # A previous map-only stream cannot supply the combined turn-card layout.
+        # Neither a map-only stream nor a previous 2.1.3 layout provides 704 rows.
         tap(choices[1], (46, 1))
         tell(mapView=1, mapRows=576, mapRequestedRows=576, mapTargetRows=576)
         tap(parts[0], (7, 1))
-        detail("Restart Sensus for 448 rows", kind=0, map=6, mapTargetRows=448)
+        detail("Restart Sensus for 704 rows", kind=0, map=6, mapTargetRows=704)
         self.assertIn("Restart", item("map").property("detail"))
-        self.assertTrue(map_view.isEnabled())
-        detail("640 x 448", map=5, mapRequestedRows=448, mapRows=448)
-        tap(choices[2], (46, 2))
-        detail("Received 448 of 480", mapView=2, mapTargetRows=480, mapRequestedRows=480)
+        detail("Restart Sensus for 704 rows", map=5, mapRequestedRows=448, mapRows=448)
+        detail("640 x 704 · showing 384 rows", mapRequestedRows=704, mapRows=704)
+        tap(full, (47, 1))
+        detail("640 x 704 · showing 440 rows", mapFull=1, mapShownRows=440)
+
+        def disabled():
+            self.assertFalse(map_view.isEnabled())
+            self.assertFalse(full.isEnabled())
+            tap(choices[0])
+            tap(full)
+
         tap(parts[2], (7, 3))
         detail("Restart Sensus for 384 rows", kind=2, map=6, mapTargetRows=384)
-        self.assertFalse(map_view.isEnabled())
-        tap(choices[1])
-        detail("Select a map", map=5, mapRequestedRows=384, mapRows=384)
-        self.assertFalse(map_view.isEnabled())
-        tap(choices[0])
+        disabled()
+        detail("Select a map", map=5, mapRequestedRows=384, mapRows=384, mapShownRows=384)
+        disabled()
         for kind in (0, 1):
             detail("Turn on", map=0, kind=kind)
-            self.assertFalse(map_view.isEnabled())
-            tap(choices[1])
+            disabled()
 
 
 if __name__ == "__main__":

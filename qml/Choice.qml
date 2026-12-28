@@ -8,13 +8,14 @@ Item {
     property var options: []
     property int current: 0
     property bool last: false
+    property bool compact: false
     signal picked(int which)
-    width: parent ? parent.width : 0; height: 126
+    width: parent ? parent.width : 0; height: compact ? 108 : 126
 
-    Text { id: title; y: 11; text: choice.name; color: theme.text; font.pixelSize: 26; opacity: choice.enabled ? 1 : .5 }
-    Text { y: 14; x: title.width + 24; width: parent.width - x; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; text: choice.detail; color: theme.text2; font.pixelSize: 21; opacity: choice.enabled ? 1 : .5 }
+    Text { id: title; y: choice.compact ? 3 : 11; text: choice.name; color: theme.text; font.pixelSize: 26; opacity: choice.enabled ? 1 : .5 }
+    Text { y: title.y + 3; x: title.width + 24; width: parent.width - x; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; text: choice.detail; color: theme.text2; font.pixelSize: 21; opacity: choice.enabled ? 1 : .5 }
     Rectangle {
-        y: 50; width: parent.width; height: 62; radius: 31; color: theme.card; opacity: choice.enabled ? 1 : .5
+        y: choice.compact ? 38 : 50; width: parent.width; height: 62; radius: 31; color: theme.card; opacity: choice.enabled ? 1 : .5
         Row {
             x: 4; y: 4
             Repeater {

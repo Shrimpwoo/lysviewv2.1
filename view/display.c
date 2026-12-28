@@ -340,7 +340,7 @@ static DWORD show_thread(void *unused)
 {
   static plane p[MOST_PLANES];
   u32 before[MOST_PLANES] = { 0 }, began = GetTickCount(), drawn = 0, changed = 0, spent = 0, number = 1, seen = 0, last = 0, cost = 0, shown = 0;
-  int what = wanted, there = 0, end = DISPLAY_OFF, last_top = -1;
+  int what = wanted, there = 0, end = DISPLAY_OFF, last_top = -1, last_height = 0;
   (void)unused;
   touch_stack(8);
   ready_plane = -1;
@@ -358,15 +358,15 @@ static DWORD show_thread(void *unused)
     if (what == DISPLAY_MAP && w == MAP_W && map_extended(h)) {
       /* A layout change can precede the new video stream. Keep the car's
        * display until the actual frame matches the selected layout. */
-      if (map_state != MAP_LIVE || (top = map_window(&y, &uv, w, &h, map_kind, map_view)) < 0) {
+      if (map_state != MAP_LIVE || (top = map_window(&y, &uv, w, &h, map_kind, map_view, map_full)) < 0) {
         if (buffers || aside.on) put_back();
         Sleep(100);
         continue;
       }
     }
     /* Reframe even a stationary map immediately, without resampling any pixels. */
-    if (top != last_top || (seen != newest && t - last >= PICTURE_MS && t - last >= 2 * cost)) {
-      number++; last = t; seen = newest; last_top = top;
+    if (top != last_top || h != last_height || (seen != newest && t - last >= PICTURE_MS && t - last >= 2 * cost)) {
+      number++; last = t; seen = newest; last_top = top; last_height = h;
     }
     int n = planes(p, 0);
     for (int i = 0; i < n; i++) {

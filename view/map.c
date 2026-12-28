@@ -95,7 +95,7 @@ static int install(void)                               /* 1: it is there; 0: not
     p->thunk[i][3] = at + data + ((u32)HOOK[i] - from);
   }
   /* Size and safe area are advertised when the secondary display is created. */
-  map_size size = map_request(map_kind, map_view);
+  map_size size = map_request(map_kind, map_view, map_full);
   p->width = MAP_W; p->height = size.height; p->wide_mm = 115; p->high_mm = size.high_mm; p->fps = size.fps;
   p->safe[0] = SAFE_X; p->safe[1] = size.safe_y; p->safe[2] = SAFE_W; p->safe[3] = size.safe_h;
   p->listener = p->conn = ~0u;

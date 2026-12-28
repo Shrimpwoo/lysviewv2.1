@@ -8,11 +8,12 @@ Item {
     property bool on: false
     property bool reached: false                  // it is not only on: it works
     property bool last: false
+    property bool compact: false
     signal tapped()
-    width: parent ? parent.width : 0; height: 92
+    width: parent ? parent.width : 0; height: compact ? 80 : 92
 
-    Text { y: 14; width: parent.width - 110; text: toggle.name; color: theme.text; font.pixelSize: 26; elide: Text.ElideRight }
-    Text { y: 49; width: parent.width - 110; text: toggle.detail; color: theme.text2; font.pixelSize: 23; elide: Text.ElideRight }
+    Text { y: toggle.compact ? 8 : 14; width: parent.width - 110; text: toggle.name; color: theme.text; font.pixelSize: 26; elide: Text.ElideRight }
+    Text { y: toggle.compact ? 41 : 49; width: parent.width - 110; text: toggle.detail; color: theme.text2; font.pixelSize: 23; elide: Text.ElideRight }
     Rectangle {
         x: parent.width - width; anchors.verticalCenter: parent.verticalCenter; width: 84; height: 48; radius: 24
         color: toggle.on ? theme.good : theme.line
