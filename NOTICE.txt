@@ -1,6 +1,7 @@
 Lysview | Personal, noncommercial project
 Experimental. Not affiliated with Volvo, Apple or Google.
 
+Lysview 2.1.2, changed by Shrimpwoo in December 2026. Replaced zoom with an optional taller iPhone map and a 1:1 viewport.
 Lysview 2.1.1, changed by Shrimpwoo in December 2026. Added optional zoom for the iPhone map on the driver display.
 Lysview 2.1.0, changed by Shrimpwoo in December 2026. CarPlay FPS display adapted from
 CarPlay Full 0.1.9 (https://github.com/Shrimpwoo/Volvo_Sensus_Carplay_Fullscreen_60fps).

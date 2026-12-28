@@ -51,12 +51,12 @@ int dipo_peek(u32 at, void *to, u32 n), dipo_poke(u32 at, const void *from, u32 
 HANDLE dipo_process(void);
 
 /* ---- map.c ---- */
-enum { MAP_NO_DECODER = -4, MAP_OTHER, MAP_CLOSED, MAP_GIVEN_UP, MAP_OFF, MAP_WAITS, MAP_REPLUG, MAP_ASKED, MAP_NONE, MAP_LIVE };      /* OTHER: not the library we know; GIVEN_UP: the iPhone did not connect with it; WAITS: for the iPhone; REPLUG: it was connected before; NONE: it is, but sends none */
+enum { MAP_NO_DECODER = -4, MAP_OTHER, MAP_CLOSED, MAP_GIVEN_UP, MAP_OFF, MAP_WAITS, MAP_REPLUG, MAP_ASKED, MAP_NONE, MAP_LIVE, MAP_RESTART };      /* OTHER: not the library we know; GIVEN_UP: the iPhone did not connect with it; WAITS: for the iPhone; REPLUG: it was connected before; NONE: it is, but sends none */
 enum { KIND_ALL, KIND_MAP, KIND_TURNS, KINDS };        /* the map with the next turn; the map alone; the turns alone */
 extern volatile int map_state, map_kind;
 #ifndef CARPLAY_ONLY
-extern volatile int map_zoom;                          /* 0 original, 1 for 4/3, 2 for 3/2 */
-void map_zoom_set(int zoom);
+extern volatile int map_view, map_rows, map_requested_rows;
+void map_view_set(int view);
 #endif
 void map_set(int on, int kind);
 void map_was_on(int kind);

@@ -14,7 +14,7 @@
  *
  * Nothing here runs before it is asked for. */
 #include "unit.h"
-#include "map_zoom.h"
+#include "map_view.h"
 
 volatile int display_state;                            /* DISPLAY_... */
 
@@ -132,7 +132,7 @@ static u32 *ready;
 static u32 ready_dots, ready_number;
 static int ready_plane = -1, ready_w, ready_h;
 
-static int make_ready(const plane *p, const u8 *y, const u8 *uv, const u32 *rgb, int w, int h, int zoom)
+static int make_ready(const plane *p, const u8 *y, const u8 *uv, const u32 *rgb, int w, int h)
 {
   int top = p->h / 12, left = (p->w - w) / 2;            /* dot for dot. Above that the display has a line of text of its own (seen in photos of one car) */
   u32 dots = (u32)p->w * (u32)p->h;
@@ -142,7 +142,6 @@ static int make_ready(const plane *p, const u8 *y, const u8 *uv, const u32 *rgb,
     ready = ihu_alloc(dots * 4); ready_dots = ready ? dots : 0;
     if (!ready) return 0;
   }
-  if (zoom && !rgb && zoom_map(ready, p->w, p->h, top, y, uv, w, h, zoom)) return 1;
   for (int j = 0; j < p->h; j++) {
     u32 *row = ready + j * p->w;
     int k = j - top, in = (y || rgb) && k >= 0 && k < h, i = 0;
@@ -342,7 +341,7 @@ static DWORD show_thread(void *unused)
 {
   static plane p[MOST_PLANES];
   u32 before[MOST_PLANES] = { 0 }, began = GetTickCount(), drawn = 0, changed = 0, spent = 0, number = 1, seen = 0, last = 0, cost = 0, shown = 0;
-  int what = wanted, there = 0, end = DISPLAY_OFF, last_zoom = 0;
+  int what = wanted, there = 0, end = DISPLAY_OFF, last_top = -1;
   (void)unused;
   touch_stack(8);
   ready_plane = -1;
@@ -356,10 +355,20 @@ static DWORD show_thread(void *unused)
     int w = GAUGE_W, h = GAUGE_H;
     if (what == 2 && !(y = map_look(&uv, &w, &h))) { if (buffers || aside.on) put_back(); Sleep(100); continue; }
     if (what == 3 && !(rgb = gauge_look(&newest))) { if (buffers || aside.on) put_back(); Sleep(100); continue; }
-    int zoom = what == DISPLAY_MAP && map_state == MAP_LIVE && map_kind == KIND_MAP ? map_zoom : 0;
-    /* A new framing also redraws a stationary map, even with no new video frame. */
-    if (zoom != last_zoom || (seen != newest && t - last >= PICTURE_MS && t - last >= 2 * cost)) {
-      number++; last = t; seen = newest; last_zoom = zoom;
+    int top = -1;
+    if (what == DISPLAY_MAP && w == MAP_W && h == MAP_TALL) {
+      /* A layout change can precede the new video stream. Leave the car's
+       * own display visible until this is known to be a map without cards. */
+      if (map_kind != KIND_MAP || map_state != MAP_LIVE) {
+        if (buffers || aside.on) put_back();
+        Sleep(100);
+        continue;
+      }
+      top = map_window(&y, &uv, w, &h, map_view);
+    }
+    /* Reframe even a stationary map immediately, without resampling any pixels. */
+    if (top != last_top || (seen != newest && t - last >= PICTURE_MS && t - last >= 2 * cost)) {
+      number++; last = t; seen = newest; last_top = top;
     }
     int n = planes(p, 0);
     for (int i = 0; i < n; i++) {
@@ -379,7 +388,7 @@ static DWORD show_thread(void *unused)
         if (before[i] != 1u + (u32)p[i].shown) { before[i] = 1u + (u32)p[i].shown; changed++; }      /* unseen now */
         if (shown == number && !again && !(p[i].hidden && aside.shows < 20)) continue;
         u32 s = GetTickCount();
-        if (!make_ready(&p[i], y, uv, rgb, w, h, last_zoom)) continue;
+        if (!make_ready(&p[i], y, uv, rgb, w, h)) continue;
         aside_show(&p[i]);
         shown = number; drawn++; cost = GetTickCount() - s; spent += cost;
         continue;
@@ -394,7 +403,7 @@ static DWORD show_thread(void *unused)
       if (!flipped && buffer[b].stamp == number) continue;
       u32 s = GetTickCount();
       if (ready_plane != i || ready_number != number || ready_w != p[i].w || ready_h != p[i].h) {
-        if (!make_ready(&p[i], y, uv, rgb, w, h, last_zoom)) continue;
+        if (!make_ready(&p[i], y, uv, rgb, w, h)) continue;
         ready_plane = i; ready_number = number;
         ready_w = p[i].w; ready_h = p[i].h;
       }

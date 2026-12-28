@@ -1,22 +1,24 @@
-# Lysview 2.1.1 · 계기판 지도 확대와 CarPlay FPS
+# Lysview 2.1.2 · 계기판 전방 지도와 CarPlay FPS
 
-## 네이버 지도에서 현위치를 아래쪽에 표시하기
+## 네이버 지도에서 원래 배율로 전방을 더 보기
 
-**Lysview** 대시보드에서 **Wheel map**을 열거나 **Settings → Wheel**로 이동하세요.
+**Lysview** 대시보드의 실험 기능입니다. 기존 2.1.1의 확대 기능을 제거했습니다. 처음에는 **Original**로 시작합니다.
 
-1. **iPhone's map**을 켜고 **It shows → Map**을 선택합니다. 재연결 안내가 뜨면 아이폰을 분리했다가 다시 연결합니다.
-2. **Map zoom**에서 현재 마커 위치에 맞춰 배율을 선택합니다. 배율만 바꾸면 바로 적용되며 다음 실행에도 유지됩니다.
+1. 주차한 상태에서 **Wheel map** 또는 **Settings → Wheel**을 열고 **iPhone's map**을 켭니다.
+2. **It shows → Map**을 선택한 뒤 **Map view → Ahead**를 누릅니다. 선택은 다음 실행에도 유지됩니다.
+3. **Restart Sensus for 576 rows**가 표시되면 아이폰을 분리하고 설정을 유지한 채 Sensus가 완전히 재시작된 다음 아이폰을 다시 연결합니다. 앱을 다시 열거나 케이블만 다시 꽂으면 이전 화면 크기가 유지될 수 있습니다.
+4. **640 x 576 at original scale**이 표시되면 긴 지도 영상이 들어온 것입니다. **Ahead**와 **More ahead**를 바로 전환하며 내 위치가 잘 보이는 쪽을 선택하세요.
 
-| Map zoom | 위에서 본 마커 위치 | 계기판에 보이는 범위 |
+| Map view | 576줄 영상에서 표시하는 부분 | 마커 위치 예시 |
 |---|---|---|
-| Original | 아이폰이 보낸 위치 그대로 | 전체 지도 영상. 기본값 |
-| 1.33x | 원래 55%라면 약 73% | 가로 중앙 75%, 위쪽 75% |
-| 1.5x | 원래 50%라면 75% | 가로 중앙 약 67%, 위쪽 약 67% |
+| Original | 가운데 384줄 | 원본 중앙 마커가 50%에 표시됨 |
+| Ahead | 위에서 32줄을 건너뛴 뒤 384줄 | 원본 55%라면 약 74% |
+| More ahead | 맨 위 384줄 | 원본 중앙이라면 75% |
 
-아이폰은 도로와 마커를 한 영상으로 보냅니다. 화면 위쪽과 가로 중앙을 고정하고 지도를 같은 비율로 확대합니다.
-이미 받은 지도에서 좌우와 아래가 잘리며 전방의 새로운 구간이 추가되지는 않습니다.
-길 안내 중 마커가 너무 낮아지거나 다른 앱으로 바꿀 때는 **Original**을 선택하세요.
-네이버 지도, 티맵, Apple 지도가 이 설정을 공유합니다. **Map and turn**, **Next turn**, 중앙 화면과 Android Auto에는 적용되지 않습니다.
+- 가로 640픽셀을 유지하고 화면의 위쪽에 새로 보이는 만큼 아래쪽을 덜 표시합니다. 아이폰이 그린 지도와 마커를 한 픽셀씩 그대로 표시합니다. 지도 앱의 자동 배율, 방향과 마커 위치에 따라 실제 보이는 거리는 달라집니다.
+- **Only 384 rows · Original view**가 나오면 아이폰이 384줄만 보낸 상태입니다. 이 경우 기존 화면을 그대로 표시합니다. 실제 기기에서 576줄 지원 여부는 아직 확인되지 않았습니다.
+- **Original**을 선택하면 긴 영상에서도 중앙으로 즉시 복귀합니다. 이후 Sensus가 완전히 재시작되면 원래 640 × 384 영상을 요청합니다. **Map and turn**이나 **Next turn**으로 바꾸고 재시작 안내가 뜨면 Sensus가 다시 시작될 때까지 방향 안내 카드가 잘리지 않도록 계기판 덮어쓰기를 중지합니다.
+- 아이폰 지도 앱 간에 설정이 공유됩니다. 마커가 가려지거나 끊김이 생기면 **Original**로 되돌리세요. 긴 지도 영상은 처리량을 고려해 계기판에만 초당 20프레임을 요청합니다. 중앙 CarPlay 화면과 Android Auto 설정은 유지됩니다.
 
 ## CarPlay FPS
 
@@ -32,15 +34,17 @@ CarPlay 영상 우측 상단에 약 1초마다 새 프레임 수를 표시합니
 
 1. **Repositories → Add repository**에서 `Shrimpwoo/lysviewv2.1`을 추가하고 **Refresh**를 누릅니다. Discover 목록에는 표시되지 않습니다.
 2. **Apps**에서 대시보드와 Android Auto가 필요하면 **Lysview**, CarPlay만 쓰려면 **Lysview CarPlay**를 선택합니다.
-3. 처음이라면 **Install**을 누릅니다. 이 저장소의 Lysview 2.1.0을 쓰고 있다면 **Installed → Lysview → Update**를 누릅니다. 계기판 지도는 **Lysview 2.1.1**에서 지원하며, 전용 앱 **Lysview CarPlay**는 **2.1.0**을 유지합니다. 원본을 Homebrew로 이미 설치했다면 앱의 **From …** 버튼에서 **Shrimpwoo/lysviewv2.1**을 선택하고 출처 변경을 확인합니다.
+3. 처음이라면 **Install**을 누릅니다. 이 저장소의 이전 Lysview를 쓰고 있다면 **Installed → Lysview → Update**를 누릅니다. 계기판 전방 보기는 **Lysview 2.1.2**에서 지원하며, 전용 앱 **Lysview CarPlay**는 **2.1.0**을 유지합니다. 원본을 Homebrew로 이미 설치했다면 앱의 **From …** 버튼에서 **Shrimpwoo/lysviewv2.1**을 선택하고 출처 변경을 확인합니다.
    USB로 설치한 앱은 Homebrew에서 덮어쓸 수 없습니다. QwenPlay는 Lysview와 앱 ID가 같으므로 교체하지 마세요.
 4. 앱을 열고 아이폰을 연결합니다. 대시보드에서는 **CarPlay**를 누릅니다. 처음에 영상이 작게 나오면 아이폰을 분리했다가 다시 연결하세요.
 
-**이전 버전 복원**은 **Installed → 앱 선택 → Versions**에서 가능합니다. Lysview 2.1.0, 원본 Lysview 2.0.2와 Lysview CarPlay 1.0.0을 그대로 포함했습니다.
+**이전 버전 복원**은 **Installed → 앱 선택 → Versions**에서 가능합니다. Lysview 2.1.1과 2.1.0, 원본 Lysview 2.0.2와 Lysview CarPlay 1.0.0을 그대로 포함했습니다.
 
-## What changed in 2.1.1
+## What changed in 2.1.2
 
-In the dashboard, open **Wheel map → It shows → Map** and choose **Map zoom**. The 640 × 384 map on the 640 × 480 driver display can now be magnified from the top centre. **1.33x** moves a marker at 56.25% height to 75%. **1.5x** moves a centred marker to 75%. Both crop the sides and bottom. The setting applies to all iPhone navigation apps in map-only mode. Choose **Original** if a marker or label is cut off. Other layouts retain the original framing.
+**Wheel map → It shows → Map → Map view** replaces the 2.1.1 zoom control. Select **Ahead** or **More ahead**. The secondary display size is set when Sensus first creates it. If prompted, leave the selection enabled, disconnect the iPhone, let Sensus fully restart and reconnect the phone. Check for **640 x 576 at original scale**. If the phone returns only 384 rows the original view stays in use.
+
+The optional map-only stream requests 640 × 576 pixels at 20 fps with the same width and nominal density. The display shows 640 × 384 pixels at 1:1, starting at row 32 for **Ahead**, row 0 for **More ahead** and row 96 for **Original**. With a tall stream the settings switch immediately. Select **Original** for a 640 × 384 request at 30 fps on the next full Sensus restart. Turn cards also require the standard layout. The navigation app controls the camera and marker. The actual phone and vehicle combination still needs testing.
 
 ## What changed in 2.1.0
 
@@ -123,7 +127,7 @@ pip install ziglang pillow certifi
 python build.py usb AA
 ```
 
-This makes one file, `build/usb/Lysview_v2.1.1.vbf`.
+This makes one file, `build/usb/Lysview_v2.1.2.vbf`.
 
 `AA` are the version letters: two capital letters. The car skips a file whose letters it already has, so **use higher ones for
 every new file** (`AB`, `AC`, ... `BA`). Other community apps installed from USB can use the same part number (31667039), so also

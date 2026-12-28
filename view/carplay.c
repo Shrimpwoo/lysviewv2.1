@@ -13,6 +13,9 @@
  * is compared with those by a checksum; with any other, this does nothing. */
 #include "unit.h"
 #include "h264.h"
+#ifndef CARPLAY_ONLY
+#include "map_view.h"
+#endif
 
 volatile int carplay_link, carplay_size, carplay_live, carplay_x, carplay_y, carplay_w, carplay_h;
 static volatile int wanted, full, new_size, presses, ending;      /* from the page. ending 1: the app is being closed, 2: all is put back */
@@ -518,13 +521,13 @@ void look_set(int look) { for (int i = 0; i < 2; i++) if (look == i + 1) leave_m
 int has_mark(const wchar_t *name) { return there(name); }
 void keep_mark(const wchar_t *name, int on) { if (on) leave_mark(name); else DeleteFileW(kept(name)); }
 #ifndef CARPLAY_ONLY
-volatile int map_zoom;
-static const wchar_t *const ZOOM[3] = { 0, L"map-zoom-4-3", L"map-zoom-3-2" };
-void map_zoom_set(int zoom)
+volatile int map_view;
+static const wchar_t *const VIEW_MARK[MAP_VIEWS] = { 0, L"map-ahead", L"map-more-ahead" };
+void map_view_set(int view)
 {
-  if (zoom < 0 || zoom > 2) return;
-  for (int i = 1; i <= 2; i++) keep_mark(ZOOM[i], zoom == i);
-  map_zoom = zoom;
+  if (view < 0 || view >= MAP_VIEWS) return;
+  for (int i = 1; i < MAP_VIEWS; i++) keep_mark(VIEW_MARK[i], view == i);
+  map_view = view;
 }
 #endif
 enum { ACCENTS = 5 };
@@ -537,7 +540,8 @@ static void choices_remembered(void)
   gauge_on = there(L"gauge");
   map_chip = there(L"chip-map");
 #ifndef CARPLAY_ONLY
-  map_zoom = there(ZOOM[1]) ? 1 : there(ZOOM[2]) ? 2 : 0;
+  /* Old zoom preferences never opt a user into a different phone stream. */
+  map_view = there(VIEW_MARK[VIEW_AHEAD]) ? VIEW_AHEAD : there(VIEW_MARK[VIEW_MORE]) ? VIEW_MORE : VIEW_ORIGINAL;
 #endif
   if (there(L"soft-try")) { LOGE("[map] the last start ended while the processor's decoder began: the unit's own is used"); DeleteFileW(kept(L"soft-try")); map_chip = 1; leave_mark(L"chip-map"); }
   for (int i = 1; i < ACCENTS; i++) if (there(ACCENT[i])) accent_state = i;

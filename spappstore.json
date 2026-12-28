@@ -7,18 +7,28 @@
     {
       "id": "0x000000B9",
       "name": "Lysview",
-      "version": "2.1.1",
-      "versionCode": 15,
-      "summary": "Dashboard with CarPlay FPS and Android Auto. Wheel map > Map > Map zoom crops sides and bottom. IHU 3.2. Install only one Lysview variant. Keep CarPlay Full closed.",
+      "version": "2.1.2",
+      "versionCode": 16,
+      "summary": "Dashboard with CarPlay FPS and Android Auto. Wheel map > Map > Ahead requests a taller iPhone map at 1:1. IHU 3.2. Install only one Lysview variant. Keep CarPlay Full closed.",
       "author": "Zephyre195 + Shrimpwoo",
-      "url": "packages/0x000000B9-2.1.1.zip",
-      "size": 2415328,
-      "sha256": "07e2537b6eeb974a150a8509feb0ce4607ad943683fa08d8551abbcdebb5b4d1",
+      "url": "packages/0x000000B9-2.1.2.zip",
+      "size": 2415030,
+      "sha256": "c8f935cd706d1aa05dd483a23cb7b3f0c5919299cf58331935b01ec13f790134",
       "ihu": [
         "3.2"
       ],
       "icon": "images/0x000000B9.png",
       "versions": [
+        {
+          "version": "2.1.1",
+          "versionCode": 15,
+          "url": "packages/0x000000B9-2.1.1.zip",
+          "size": 2415328,
+          "sha256": "07e2537b6eeb974a150a8509feb0ce4607ad943683fa08d8551abbcdebb5b4d1",
+          "ihu": [
+            "3.2"
+          ]
+        },
         {
           "version": "2.1.0",
           "versionCode": 14,

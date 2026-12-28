@@ -30,7 +30,9 @@ Item {
     property int map: 0                           // the iPhone's map behind the wheel: 0 off, 1 waits for the iPhone, 2 it has to be connected again, 3 it is asked, 4 it sends none, 5 there; below 0: why not (MAP_ in view/unit.h)
     property int chip: 0                          // 1: the car's video chip decodes that map, as it does CarPlay's own picture; 0: the processor does
     property int kind: 0                          // what it shows, see kinds
-    property int mapZoom: 0                       // command 46, map only. Original, 4/3 or 3/2
+    property int mapView: 0                       // command 46, Original / Ahead / More ahead
+    property int mapRows: 0                       // actual height reported by the iPhone stream
+    property int mapRequestedRows: 0              // initial request, zero when unknown
     property var kinds: ["Map and next turn", "Map only", "Next turn only"]
     property int android: 0                       // Android Auto's program: 0 off, 1 on, 2 it ends, -1 it has ended by itself; the others: Android.qml
     property int androidStage: 0                  // 6: Android Auto runs on the phone
@@ -396,16 +398,22 @@ Item {
                     name: "iPhone's map"; on: plane.map > 0; onTapped: plane.command(7, on ? 0 : plane.kind + 1)
                     reached: plane.map === 5
                     detail: plane.map === 5 ? (plane.display === -1 ? "No other screen was found." : "On")
-                          : ["Off", "On. Connect the iPhone.", "Unplug the iPhone and connect it again.", "Asking the iPhone for its map.", "The iPhone sends no map."][plane.map]
+                          : ["Off", "On. Connect the iPhone.", "Unplug the iPhone and connect it again.", "Asking the iPhone for its map.", "The iPhone sends no map.", "On", "Restart Sensus for turn cards."][plane.map]
                           || ["The iPhone did not connect with it.", "The car's CarPlay program is out of reach.", "This car has another CarPlay program.", "The car has no second video decoder free."][-1 - plane.map]
                 }
                 Choice { objectName: "part"; name: "It shows"; options: ["Map and turn", "Map", "Next turn"]; current: plane.kind; enabled: plane.map > 0; onPicked: if (which !== current) plane.command(7, which + 1) }
                 Choice {
-                    objectName: "mapZoom"
-                    name: "Map zoom"; options: ["Original", "1.33x", "1.5x"]
+                    objectName: "mapView"
+                    name: "Map view"; options: ["Original", "Ahead", "More ahead"]
                     enabled: plane.map > 0 && plane.kind === 1
-                    detail: enabled ? "Crops sides and bottom in all map apps" : "Select Map above to adjust"
-                    current: plane.mapZoom
+                    detail: plane.map <= 0 ? "Turn on iPhone's map first"
+                          : plane.kind !== 1 ? (plane.mapRows === 576 || plane.mapRequestedRows === 576 ? "Restart Sensus for turn cards" : "Select Map above to adjust")
+                          : plane.mapRows === 576 ? "640 x 576 at original scale"
+                          : plane.mapRows !== 0 && plane.mapRows !== 384 ? "Other size · Original view"
+                          : !plane.mapView ? "Original scale"
+                          : plane.mapRequestedRows === 576 ? (plane.mapRows === 384 ? "Only 384 rows · Original view" : "Waiting for 576 rows")
+                          : "Restart Sensus for 576 rows"
+                    current: plane.mapView
                     onPicked: if (which !== current) plane.command(46, which)
                 }
                 Choice {

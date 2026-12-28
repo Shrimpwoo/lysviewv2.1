@@ -8,14 +8,15 @@
 #include "unit.h"
 #include "h264.h"
 #include "inside.h"
+#include "map_view.h"
 
 volatile int map_state, map_kind;                      /* MAP_..., KIND_... */
 static volatile int on, changed;            /* from the page */
-enum { MAP_W = 640, MAP_H = 384 };                     /* the rows of the driver display that can be seen, in whole blocks of 16 */
+volatile int map_rows, map_requested_rows;             /* actual stream and initial display request, independently */
 /* What can be seen of it between the gauges, measured on a photo of the test colours: 463 of the 640 dots at the narrowest place, in the middle. An
  * iPhone puts the turn card at the side from 660 * 0.153 mm / (115 mm / 640) = 562 dots on, and above the map only if 0.3 of the height is more than
  * 115 * 0.153 / (115 / 640) = 98 dots, so at least 327. */
-enum { SAFE_X = 96, SAFE_Y = 16, SAFE_W = 448, SAFE_H = 352 };
+enum { SAFE_X = 96, SAFE_Y = 16, SAFE_W = 448 };
 enum { UI_IMPORT = 0xBF124, UI_AT = 0x730E8, CLIENT_AT = 0xA2838 };      /* where DiPO.exe has the address of dipo_command_request_ui; that in the library; -> the library's client */
 enum { SERVER_COPY = 0x1C, SERVER_SESSION = 0x24, COPY_AT = 0x74540, SESSION_AT = 0x7956C };      /* the server's two pointers, and to what they point */
 
@@ -94,8 +95,11 @@ static int install(void)                               /* 1: it is there; 0: not
     p->thunk[i][0] = 0xE59FC000; p->thunk[i][1] = 0xE59FF000; p->thunk[i][2] = at;
     p->thunk[i][3] = at + data + ((u32)HOOK[i] - from);
   }
-  p->width = MAP_W; p->height = MAP_H; p->wide_mm = 115; p->high_mm = 69; p->fps = 30;      /* as many dots in a millimetre as on the middle screen */
-  p->safe[0] = SAFE_X; p->safe[1] = SAFE_Y; p->safe[2] = SAFE_W; p->safe[3] = SAFE_H;
+  /* Size is advertised when the secondary display is first created. Keep
+   * symmetric margins so the phone can centre its map on the taller canvas. */
+  map_size size = map_request(map_kind == KIND_MAP, map_view);
+  p->width = MAP_W; p->height = size.height; p->wide_mm = 115; p->high_mm = size.high_mm; p->fps = size.fps;
+  p->safe[0] = SAFE_X; p->safe[1] = SAFE_Y; p->safe[2] = SAFE_W; p->safe[3] = size.height - 2 * SAFE_Y;
   p->listener = p->conn = ~0u;
   fmt(p->key_url, sizeof p->key_url, "initialURL"); fmt(p->key_features, sizeof p->key_features, "enabledFeatures"); fmt(p->alt, sizeof p->alt, "altScreen");
   fmt(p->areas, sizeof p->areas, "viewAreas"); fmt(p->key_first, sizeof p->key_first, "initialViewArea"); fmt(p->key_safe, sizeof p->key_safe, "safeArea");
@@ -108,6 +112,7 @@ static int install(void)                               /* 1: it is there; 0: not
   flush(dipo, (void *)at, front);
   ihu_free(mine); ihu_free(back);
   there = at;
+  map_requested_rows = size.height;
   attach();
   return 1;
 }
@@ -143,6 +148,7 @@ static void settings(const u8 *a, u32 n, u32 now)      /* an "avcC" record: the 
   if (!good || s.width < 16 || s.height < 16 || s.width > 1280 || s.height > 1024) { LOGE("[map] a stream that cannot be shown"); return; }
   if (!running || s.width != shape.width || s.height != shape.height) {
     shape = s; running = 1;
+    map_rows = s.width == MAP_W ? s.height : -1;
     LOG("[map] the iPhone sends %dx%d, profile %d, level %d", s.width, s.height, s.profile, s.level);
     map_start((s.width + 15) & ~15, (s.height + 15) & ~15, 0, 0, s.width, s.height);
   }
@@ -173,7 +179,7 @@ static void begin(u32 now)                             /* a stream that runs alr
 {
   u32 n = 0, start = 0, put = 0;
   if (!record && !(record = ihu_alloc(INSIDE_ROOM + 8))) return;
-  running = 0; frames = 0; need_key = over = 0;
+  running = 0; map_rows = 0; frames = 0; need_key = over = 0;
   if (!dipo_peek(AT(start), &start, 4) || !dipo_peek(AT(put), &put, 4)) return;
   at = start;
   if (put - start <= INSIDE_RING) return;              /* all of it is there still */
@@ -196,7 +202,7 @@ static void take(u32 now)
   }
 }
 
-static void stop(void) { if (running) map_stop(); running = 0; }
+static void stop(void) { if (running) map_stop(); running = 0; map_rows = 0; }
 
 /* ---- */
 static void give_up(int why) { LOGE("[map] turned off: %d", why); stop(); on = 0; map_state = why; map_mark(0, map_kind); }
@@ -261,6 +267,11 @@ void map_beat(u32 now, int session)                    /* session: 3, 4: an iPho
     was = is;
     int live = stream && frames && !need_key && !map_failed;
     map_state = stream && map_failed ? MAP_NO_DECODER : !phone && !stream ? MAP_WAITS : told != map_kind || (stream && over) ? MAP_REPLUG : live ? MAP_LIVE : now - since < 20000 ? MAP_ASKED : MAP_NONE;
+    /* Never show only part of a turn card from a previous tall session. */
+    if (live && map_rows == MAP_TALL && (map_kind != KIND_MAP || told != KIND_MAP)) {
+      live = 0;
+      if (map_kind != KIND_MAP) map_state = MAP_RESTART;
+    }
     if (live && display_state <= 0 && (display_state != DISPLAY_NONE || !drawn_at || now - drawn_at > 10000)) { drawn_at = now | 1; display_show(2); }
     if (live && display_state == DISPLAY_GAUGE) display_show(0);      /* the map comes with the next beat */
     if (!live && display_state == DISPLAY_MAP) display_show(0);
@@ -270,11 +281,10 @@ void map_beat(u32 now, int session)                    /* session: 3, 4: an iPho
 }
 
 int map_wanted(void) { return on; }
-void map_gone(void) { stop(); stream = active = 0; there = 0; tried = 0; if (on) map_state = MAP_WAITS; }      /* DiPO.exe has ended, and with it all that was in it */
+void map_gone(void) { stop(); stream = active = 0; there = 0; tried = 0; map_requested_rows = 0; if (on) map_state = MAP_WAITS; }      /* DiPO.exe has ended, and with it all that was in it */
 void map_set(int want, int kind)
 {
-  /* The current picture still has the old layout until the phone reconnects.
-   * Do not briefly zoom its turn card while waiting for the next map_beat. */
+  /* The current picture still has the old layout until the phone reconnects. */
   if (kind != map_kind && map_state == MAP_LIVE) map_state = MAP_REPLUG;
   map_kind = kind; on = want; map_mark(want, kind); changed = 1;
 }
