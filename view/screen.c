@@ -32,7 +32,7 @@ enum {
 GL(X)
 #undef X
 
-static volatile int px, py, pw, ph, pwhose;
+static volatile int px, py, pw, ph, pwhose, pcounter;
 static int state;                                      /* 0 not set up, 1 ready, -1 it cannot be done */
 static unsigned program, web_program, texture[3];
 static int tex_w, tex_h, web_w, web_h;
@@ -48,7 +48,10 @@ int screen_start(void)
   return 1;
 }
 
-void screen_place(int x, int y, int w, int h, int whose) { pw = 0; px = x; py = y; ph = h; pwhose = whose; pw = w; }
+void screen_place(int x, int y, int w, int h, int whose, int counter)
+{
+  pw = 0; px = x; py = y; ph = h; pwhose = whose; pcounter = counter; pw = w;
+}
 
 static const char vertex_text[] =
   "attribute highp vec2 p; varying highp vec2 v;"
@@ -110,7 +113,14 @@ static int set_up(void)
   return 1;
 }
 
-void screen_draw(void)
+/* Qt paints first. Leave just the top-right 48 x 48 pixels for FpsBadge.qml.
+ * The vertex shader derives UVs from position, so the remaining picture stays 1:1. */
+#define CUT_X (1.0f - 2.0f * 48 / FULL_W)
+#define CUT_Y(h) (1.0f - 2.0f * 48 / (h))
+#define FPS_STRIP(h) { -1, 1, CUT_X, 1, -1, -1, CUT_X, CUT_Y(h), 1, -1, 1, CUT_Y(h) }
+static const float full_badge[] = FPS_STRIP(FULL_H), small_badge[] = FPS_STRIP(480);
+
+int screen_draw(void)
 {
   static const float corners[] = { -1, -1, 1, -1, -1, 1, 1, 1 };
   static const unsigned switches[] = { BLEND, DEPTH, SCISSOR, CULL, STENCIL };
@@ -118,11 +128,14 @@ void screen_draw(void)
   int fresh = 0, w = pw, h = ph, cw = 0, ch = 0, view[4], prog, buffer, unit, bound, bound1, attrib, align;
   unsigned char on[5];
   const u8 *uv = 0;
-  if (state < 0 || w <= 0 || h <= 0) return;
+  int presented = 0;
+  if (state < 0 || w <= 0 || h <= 0) return 0;
   static int before;
   int whose = pwhose, web = whose == SCREEN_WEB;
   const u8 *luma = web ? (const u8 *)web_take(&cw, &ch, &fresh) : whose == SCREEN_ANDROID ? android_take(&uv, &cw, &ch, &fresh) : video_take(&uv, &cw, &ch, &fresh);
-  if (!luma || (web && (cw != w || ch != h))) return;      /* the page's place has just changed: its next picture fits */
+  if (!luma || (web && (cw != w || ch != h))) return 0;    /* the page's place has just changed: its next picture fits */
+  int counter = whose == SCREEN_PHONE && pcounter && w == FULL_W && (h == FULL_H || h == 480);
+  int new_phone = counter && fresh;                        /* switching textures alone is not a new video frame */
   if (!web && whose != before) { before = whose; fresh = 1; }      /* two phones share these textures */
   u32 t = GetTickCount();
 
@@ -164,8 +177,10 @@ void screen_draw(void)
     glViewport(px, view[3] - py - h, w, h);            /* OpenGL counts from the bottom */
     glBindBuffer(ARRAY_BUFFER, 0);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 2, FLOAT, 0, 0, corners);
-    glDrawArrays(TRIANGLE_STRIP, 0, 4);
+    const float *badge = h == FULL_H ? full_badge : small_badge;
+    glVertexAttribPointer(0, 2, FLOAT, 0, 0, counter ? badge : corners);
+    glDrawArrays(TRIANGLE_STRIP, 0, counter ? 6 : 4);
+    presented = new_phone;
     if (fresh && whose == SCREEN_PHONE) { screen_drawn++; video_drawn(); }
     if (first) LOG("[screen] first picture drawn at %d,%d %dx%d, window %dx%d, OpenGL error %u", px, py, w, h, view[2], view[3], glGetError());
   }
@@ -184,4 +199,5 @@ void screen_draw(void)
   t = GetTickCount() - t;
   if (t > 25) slow++;
   if (++told == 600) { LOGD("[screen] of 600 pictures %u took more than 25 ms to hand to OpenGL", slow); told = slow = 0; }
+  return presented;
 }

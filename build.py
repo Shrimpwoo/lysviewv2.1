@@ -64,7 +64,8 @@ def program():
         return [tc.link(CONF["ViewProcess"], objects, ["coredll", "qt"])]
     # FFmpeg's H.264 decoder for CarPlay's map behind the wheel, unchanged, and what stands in for the rest of FFmpeg. Its files are those Auto.exe uses too
     soft, ff = os.path.join(HERE, "h264"), os.path.join(HERE, "auto", "third_party", "ffmpeg")
-    decoder = [f for f in sorted(glob.glob(ff + "/lib*/*.c") + glob.glob(ff + "/lib*/arm/*.[cS]")) if not f.endswith(("_template.c", "/neon.S", "/asm.S"))] + [os.path.join(soft, "decoder.c"), os.path.join(soft, "back.S")]
+    decoder = [f for f in sorted(glob.glob(ff + "/lib*/*.c") + glob.glob(ff + "/lib*/arm/*.[cS]"))
+               if not f.endswith("_template.c") and os.path.basename(f) not in ("neon.S", "asm.S")] + [os.path.join(soft, "decoder.c"), os.path.join(soft, "back.S")]
     objdir = os.path.join(OUT, "h264")
     shutil.rmtree(objdir, ignore_errors=True); os.makedirs(objdir)
     decoder = compile_all(tc.cc, ["-I" + soft, "-I" + os.path.join(soft, "libc"), "-I" + ff] + [f for f in flags if not f.startswith("-W")]
@@ -131,6 +132,8 @@ def package():
     exes = program()
     shutil.rmtree(PKG, ignore_errors=True)
     shutil.copytree(os.path.join(APP, "qml"), os.path.join(PKG, "qml"))
+    if ONLY:
+        shutil.copy(os.path.join(HERE, "qml", "FpsBadge.qml"), os.path.join(PKG, "qml"))
     for name, side, share in (("app_pane", 84, 0.68), ("icon", 84, 0.68), ("mini", 80, 0.8), ("tile_icon", 176, 0.8)):
         icon(side, share).save(os.path.join(PKG, name + ".png"))
     for path in [] if ONLY else glob.glob(os.path.join(HERE, "art", "icons", "*.png")):      # white, and dark for the day

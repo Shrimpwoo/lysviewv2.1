@@ -1,6 +1,9 @@
 Lysview CarPlay | Personal, noncommercial project
 Experimental. Not affiliated with Volvo or Apple.
 
+Lysview CarPlay 2.1.0, changed by Shrimpwoo in December 2026. CarPlay FPS display adapted from
+CarPlay Full 0.1.9 (https://github.com/Shrimpwoo/Volvo_Sensus_Carplay_Fullscreen_60fps).
+
 Copyright (C) 2026 Zephyre195
 Copyright (C) 2026 aaayd (https://github.com/aaayd): the window, log, H.264, video decoder and drawing code come from
 SensusAuto 0.1.0-beta and SensusMirror 0.2.2-beta (https://github.com/aaayd/SPAppstore-Repo, branch beta).
@@ -8,7 +11,7 @@ SensusAuto 0.1.0-beta and SensusMirror 0.2.2-beta (https://github.com/aaayd/SPAp
 (https://github.com/nis057489/Sensus-CarPlay-Core, GNU General Public License version 2).
 
 This program is free software: GNU General Public License version 2, see GPL-2.0.txt. It comes without any warranty.
-Its source code is at https://github.com/Zephyre195/lysviewv2.0, folder carplay.
+Its source code is at https://github.com/Shrimpwoo/lysviewv2.1, folders carplay, qml and view.
 
 The small runtime and CE build tools are by X119 and OpenIHU contributors: see openihu.txt (MIT).
 Credit to sls13n for Sensus Qt interface research (MIT).

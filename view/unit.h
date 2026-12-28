@@ -90,8 +90,8 @@ const u8 *video_take(const u8 **uv, int *w, int *h, int *fresh);
 /* ---- screen.c ---- */
 int screen_start(void);
 enum { SCREEN_PHONE, SCREEN_WEB, SCREEN_ANDROID };
-void screen_place(int x, int y, int w, int h, int whose);
-void screen_draw(void);
+void screen_place(int x, int y, int w, int h, int whose, int counter);
+int screen_draw(void);                                /* 1 if this draw contains a new CarPlay picture for the counter */
 extern volatile unsigned screen_drawn;
 
 /* ---- web.c ---- */

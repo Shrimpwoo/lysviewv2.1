@@ -18,6 +18,7 @@ Item {
     property int size: 0                          // 0: the car's own, 1: full once the iPhone is unplugged, 2: full, 3: the car's own once it is unplugged
     property int live: 0                          // 0: no, 1: the iPhone is asked, 2: its picture is there, below 0: why it ended
     property int pictureHeight: 0                 // of the iPhone's picture while it is on the screen
+    property int videoFps: -2                     // -2 hidden, -1 collecting the first sample
     signal fullScreenAsked()
     signal command(int what, int value)           // 1: picture size, value 1 full and 0 the car's own; 2: show CarPlay, 0 ends it; 3: a finger comes down on it; 7: the map behind the wheel, 0 off, 1 to 3 what it shows (kinds below); 8: everything in the car is shut now; 10 to 18: the browser (view/web.h); 20: the look, 21: the numbers behind the wheel, 1 on, 0 off; 22: the colour of the buttons; 45: what the owner chose, letter by letter; 44: 1 the video chip decodes the map behind the wheel, 0 the processor; 30: Android Auto on or off, 31: whether its picture's page is open, 32 to 36: Android.qml, 37: a button beside the knob, 60 to 63: a finger on its picture (auto/link.h)
     property int webState: 0                      // the browser's, see Browser.qml
@@ -500,6 +501,12 @@ Item {
             visible: plane.showing && plane.large && plane.pictureHeight > 0 && plane.pictureHeight < 600
             color: theme.text2; font.pixelSize: 24; wrapMode: Text.WordWrap
             text: "Unplug the iPhone and connect it again for the full size."
+        }
+        FpsBadge {
+            rate: plane.videoFps
+            visible: plane.showing && rate >= -1
+            anchors.right: parent.right
+            y: Math.floor((plane.safeHeight - plane.pictureHeight) / 2)
         }
         MouseArea { objectName: "touch"; anchors.fill: parent; enabled: plane.showing; onPressed: plane.command(3, 1) }
         MultiPointTouchArea {                           // on Android Auto's picture. The unit's Qt gives fingers or a mouse; this takes both

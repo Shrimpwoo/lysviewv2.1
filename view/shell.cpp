@@ -6,6 +6,7 @@
  * Built with ihu/toolchain.py and no Qt headers, so the object that receives Qt signals has its
  * meta-object written out by hand below (what moc would generate for a class with a signal and seven slots). */
 #include "view.h"
+#include "fps.h"
 #include "web.h"
 #include "../auto/link.h"
 
@@ -167,7 +168,15 @@ public:
   /* On the decoder's thread. One signal at a time is on its way: where the window is slower than the phone, it draws the newest picture. */
   void came() { if (!__atomic_exchange_n(&coming, 1, __ATOMIC_SEQ_CST)) QMetaObject::activate(this, &shell_meta, 0, 0); }
 
-  void onFrame() { if (!frames++) { LOG("[view] first frame drawn"); if (plain) DeleteFileW(plain_mark); } }
+  // Both callbacks run synchronously on the drawing thread. No QML or file access here.
+  void onDraw() { fps.drawn(screen_draw()); }
+  void onFrame()
+  {
+    fps.swapped();
+    __atomic_add_fetch(&frames, 1u, __ATOMIC_RELAXED);
+  }
+  unsigned frameCount() const { return __atomic_load_n(&frames, __ATOMIC_RELAXED); }
+  bool fpsConnected = false;
 
   void onFull()
   {
@@ -217,6 +226,7 @@ public:
   void start()
   {
     loaded = true;
+    fpsConnected = fpsConnected && root() && root()->setProperty("videoFps", QVariant(-2));
     online_start();
     set_text("kept", online_kept); set_text("chosen", online_chosen);
     beat = startTimer(10, Qt::CoarseTimer);
@@ -262,17 +272,27 @@ public:
   {
     bool full = last.layoutState == 4;
     carplay_full(full);
-    shown = full && carplay_live == LIVE_YES ? carplay_w * 4096 + carplay_h : 0;
+    int x = carplay_x, y = carplay_y, w = carplay_w, h = carplay_h;
+    shown = full && carplay_live == LIVE_YES && w > 0 ? w * 4096 + h : 0;
     bool web = full && !shown && web_open && web_state >= WEB_LOADING;
     bool android = android_picture();
     web_shown = web; android_shown = android;
     android_show(full && !shown && android_page);
-    if (shown) screen_place(carplay_x, carplay_y, carplay_w, carplay_h, SCREEN_PHONE);
-    else if (web) screen_place(last.x, last.y + WEB_TOP, WEB_W, web_height, SCREEN_WEB);
-    else if (android) screen_place(last.x, last.y, last.width, last.height, SCREEN_ANDROID);
-    else screen_place(0, 0, 0, 0, 0);
+    // Match the QML corner to the actual viewport, including the stock, centred picture.
+    bool counter = fpsConnected && shown && last.x == FULL_X && last.y == FULL_Y
+                   && last.width == FULL_W && last.height == FULL_H && w == FULL_W
+                   && (h == FULL_H || h == 480) && x == FULL_X && y == FULL_Y + (FULL_H - h) / 2;
+    if (counterHeight != (counter ? h : 0)) {
+      counterHeight = counter ? h : 0;
+      fps.restart(GetTickCount());
+      set("videoFps", counter ? -1 : -2);
+    }
+    if (shown) screen_place(x, y, w, h, SCREEN_PHONE, counter);
+    else if (web) screen_place(last.x, last.y + WEB_TOP, WEB_W, web_height, SCREEN_WEB, 0);
+    else if (android) screen_place(last.x, last.y, last.width, last.height, SCREEN_ANDROID, 0);
+    else screen_place(0, 0, 0, 0, 0, 0);
     set("androidShown", android);
-    set("live", carplay_live); set("pictureHeight", shown ? carplay_h : 0);
+    set("live", carplay_live); set("pictureHeight", shown ? h : 0);
     view->quickWindow()->update();
   }
 
@@ -283,14 +303,14 @@ protected:
     if (e->timerId() == beat) { onBeat(); return; }
     applyLayout();
     /* shown for two seconds and nothing drawn: the window is hidden and shown again, which brought the first frame of SPAppstore's early versions */
-    if (allowed && !frames && ++blank % 8 == 0) {
+    if (allowed && !frameCount() && ++blank % 8 == 0) {
       LOG("[view] no frame drawn yet: the window is shown again");
       view->window()->hide();
       view->window()->show();
       view->window()->requestActivate();
       if (blank < 40) ticks = 24;
     }
-    if (--ticks <= 0 && timer) { killTimer(timer); timer = 0; LOG("[view] settled: state %u, %u frames drawn", last.layoutState, frames); }
+    if (--ticks <= 0 && timer) { killTimer(timer); timer = 0; LOG("[view] settled: state %u, %u frames drawn", last.layoutState, frameCount()); }
   }
 
 private:
@@ -298,7 +318,14 @@ private:
    * stand. The phone's pictures do not wait for this: see onPicture */
   void onBeat()
   {
-    if (shown != (last.layoutState == 4 && carplay_live == LIVE_YES ? carplay_w * 4096 + carplay_h : 0)) show();
+    if (!firstReported && frameCount()) {
+      firstReported = true;
+      LOG("[view] first frame drawn");
+      if (plain) DeleteFileW(plain_mark);
+    }
+    if (shown != (last.layoutState == 4 && carplay_live == LIVE_YES && carplay_w > 0 ? carplay_w * 4096 + carplay_h : 0)) show();
+    int rate;
+    if (counterHeight && fps.sample(GetTickCount(), rate)) set("videoFps", rate);
     if (!video_came) onPicture();                      /* only where its signal could not be connected */
     web_beat();
     online_beat(!web_open);
@@ -338,7 +365,7 @@ private:
     allowed = on;
     LOG("[view] window %s", on ? "shown" : "hidden");
     if (!on) { view->window()->hide(); return; }
-    if (plain && !frames) {
+    if (plain && !frameCount()) {
       HANDLE h = CreateFileW(plain_mark, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
       if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
     }
@@ -350,6 +377,9 @@ private:
   int timer, ticks;
   bool changing, allowed, loaded;
   unsigned frames, blank;
+  bool firstReported = false;
+  CarPlayFps fps;
+  int counterHeight = 0;
   /* Full view comes back by itself, and CarPlay in it: after the camera, a call or a message has pushed the app aside, and when the car has
    * started the app because it was the last one (collapsed, so it is asked for three times). Never while the menu shows one of those. */
   void comeBack()
@@ -405,7 +435,7 @@ static void shell_static_metacall(QObject *o, QMetaObject::Call c, int id, void 
   else if (id == 3) s->onFrame();
   else if (id == 4) s->onFull();
   else if (id == 5) s->onCommand(a);
-  else if (id == 6) screen_draw();                     /* on Qt's drawing thread: touches nothing of the object */
+  else if (id == 6) s->onDraw();
   else if (id == 7) s->onPicture();
   else if (id == 0) QMetaObject::activate(o, &shell_meta, 0, 0);
 }
@@ -454,8 +484,9 @@ ViewShell *shell_start(QQuickView *view)
   ViewShell *shell = new (ihu_alloc(sizeof(ViewShell) + 64)) ViewShell(view, sysui);
   the_shell = shell;
   if (link_signal(shell, "2came()", shell, "1onPicture()", "a new picture", Qt::QueuedConnection)) video_came = picture_came;      /* queued: from the decoder's thread to the window's */
-  link_signal(view->object(), "2frameSwapped()", shell, "1onFrame()", "frameSwapped");
-  if (screen_start()) link_signal(view->object(), "2afterRendering()", shell, "1onDraw()", "afterRendering", Qt::DirectConnection);
+  bool swaps = link_signal(view->object(), "2frameSwapped()", shell, "1onFrame()", "frameSwapped", Qt::DirectConnection);
+  bool draws = screen_start() && link_signal(view->object(), "2afterRendering()", shell, "1onDraw()", "afterRendering", Qt::DirectConnection);
+  shell->fpsConnected = swaps && draws;
   if (sysui) {
     link_signal(sysui->object(), "2notifyWillSetWidgetState()", shell, "1onWill()", "notifyWillSetWidgetState");
     link_signal(sysui->object(), "2notifyDidSetWidgetState()", shell, "1onDid()", "notifyDidSetWidgetState");

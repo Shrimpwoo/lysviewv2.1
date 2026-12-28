@@ -18,6 +18,7 @@ Item {
     property int size: 0                          // 0: the car's own, 1: full once the iPhone is unplugged, 2: full, 3: the car's own once it is unplugged
     property int live: 0                          // 0: no, 1: the iPhone is asked, 2: its picture is there, below 0: why it ended
     property int pictureHeight: 0                 // of the iPhone's picture while it is on the screen
+    property int videoFps: -2                     // -2 hidden, -1 collecting the first sample
     signal fullScreenAsked()
     signal command(int what, int value)           // 2: show CarPlay; 3: a finger comes down on it
 
@@ -66,6 +67,12 @@ Item {
             color: "#c9cfe6"; font.pixelSize: 26; wrapMode: Text.WordWrap
             text: "Unplug the iPhone and connect it again for the full size."
         }
+    }
+    FpsBadge {
+        rate: plane.videoFps
+        visible: plane.showing && rate >= -1
+        x: plane.safeX + plane.safeWidth - width
+        y: plane.safeY + Math.floor((plane.safeHeight - plane.pictureHeight) / 2)
     }
     MouseArea { objectName: "touch"; anchors.fill: parent; enabled: plane.showing; onPressed: plane.command(3, 1) }
 }

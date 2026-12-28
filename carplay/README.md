@@ -1,4 +1,11 @@
-# Lysview CarPlay
+# Lysview CarPlay 2.1.0
+
+Add `Shrimpwoo/lysviewv2.1` in **Homebrew → Repositories → Add repository**, then choose **Lysview CarPlay** in **Apps**.
+If you have the original version, tap **From …** and select this repository. You can restore version 1.0.0 under **Installed → Versions**.
+Keep CarPlay Full closed while using this app.
+
+The green FPS counter appears at the top right of CarPlay. It shows `--` for the first second, then counts new CarPlay frames swapped by Qt.
+It can read zero on a still image. Touches on the digits still reach CarPlay.
 
 CarPlay in full view, and nothing else: 748 × 856 pixels instead of the car's own 748 × 480, with up to 60 pictures a second. Open the app and
 CarPlay is there. No dashboard, no driver display, no settings. For those there is [Lysview](../README.md). **Install one of the two, not both.**
